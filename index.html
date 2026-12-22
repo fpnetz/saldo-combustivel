@@ -1398,7 +1398,7 @@ let MARGEM_BOMBA_L = { ok: 0.04, warn: 0.08 }; // litros de diferença média ab
 // dentro da margem: até 0,04 l (até 40ml) · fora da margem: 0,041 a 0,08 l (41 a 80ml) ·
 // divergente: acima de 0,08 l (ex.: 0,09 a 0,20 l = 90 a 200ml, sem teto fixo acima disso)
 
-const APP_BUILD = "2026-12-03-v119";
+const APP_BUILD = "2026-12-22-v120";
 
 /* Rede de segurança global: qualquer erro não tratado (síncrono ou em promise)
    agora aparece como um aviso visível, em vez de "não acontecer nada".
@@ -1666,7 +1666,11 @@ function afericaoBombaTxt(af){
   return `Faltam ${af.diffDias} dia(s) para o fim da quinzena`;
 }
 function classificarBomba(diferencaMedia){
-  const abs = Math.abs(diferencaMedia);
+  // arredonda pra mL antes de comparar com a margem: a diferença média vem de uma soma/divisão
+  // de valores em litros (ex: (0.14-0.06-0.02+0.10)/4), e isso gera ruído de ponto flutuante
+  // (0.040000000000000001 em vez de 0.04) — sem o arredondamento, a mesma diferença "na prática"
+  // podia cair ora dentro ora fora da margem dependendo de quantos pulls formaram a média.
+  const abs = Math.round(Math.abs(diferencaMedia)*1000)/1000;
   if(abs <= MARGEM_BOMBA_L.ok) return "ok";
   if(abs <= MARGEM_BOMBA_L.warn) return "warn";
   return "bad";
@@ -3178,7 +3182,7 @@ function renderAfericao(){
       histBody.innerHTML = hist.map(a=>{
         const b = u && bombasDaUnidade(u).find(x=>x.id===a.bombaId);
         const podeExcluir = podeAgendarUnidade(a.unidadeId);
-        const diferencaTotal = (a.diferencas||a.pulls.map(p=>p.diferenca)).reduce((s,d)=>s+(d||0),0);
+        const diferencaTotal = Math.round((a.diferencas||a.pulls.map(p=>p.diferenca)).reduce((s,d)=>s+(d||0),0)*1000)/1000;
         const urgente = Math.abs(diferencaTotal) > LIMITE_URGENTE_L;
         const st = classificarBomba(a.diferencaMedia); // recalcula com a margem atual, não usa a.status salvo
         return `<tr data-id="${a.id}">
@@ -6411,7 +6415,7 @@ function renderPublicAfericao(){
       const bombasComprovante = [];
       for(const { b, diffs } of bombasParaSalvar){
         const diferencaMedia = diffs.reduce((s,d)=>s+d,0)/diffs.length;
-        const diferencaTotal = diffs.reduce((s,d)=>s+d,0);
+        const diferencaTotal = Math.round(diffs.reduce((s,d)=>s+d,0)*1000)/1000;
         const status = classificarBomba(diferencaMedia);
         const historico = afericoesDaBomba(b.id);
         const ultima = historico.length ? historico[historico.length-1] : null;
