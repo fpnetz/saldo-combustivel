@@ -1398,7 +1398,7 @@ let MARGEM_BOMBA_L = { ok: 0.04, warn: 0.08 }; // litros de diferença média ab
 // dentro da margem: até 0,04 l (até 40ml) · fora da margem: 0,041 a 0,08 l (41 a 80ml) ·
 // divergente: acima de 0,08 l (ex.: 0,09 a 0,20 l = 90 a 200ml, sem teto fixo acima disso)
 
-const APP_BUILD = "2026-12-22-v121";
+const APP_BUILD = "2026-12-22-v122";
 
 /* Rede de segurança global: qualquer erro não tratado (síncrono ou em promise)
    agora aparece como um aviso visível, em vez de "não acontecer nada".
@@ -4109,23 +4109,23 @@ function modeloAfericaoBomba(){
       pulls.length,
       pullsTxt,
       fmtMl(a.diferencaMedia),
-      anterior ? `${fmtDate(anterior.data)}\n${fmtMl(anterior.diferencaMedia)}` : "—",
+      anterior ? `${fmtDate(anterior.data)} — ${fmtMl(anterior.diferencaMedia)}` : "—",
       celulaStatus(STATUS_LABEL_BOMBA[st]||st, st),
     ];
   });
   modeloTabela(m, null,
     ["Unidade","Bomba","Tanque(s)","Data","Litragem padrão","Pulls","Diferença por pull","Dif. média (bico)","Aferição anterior","Status"],
     linhas, [4,5,7,8],
-    [85,120,44,50,46,26,130,62,58,80]); // larguras fixas, não '*' — com '*' numa só coluna ela
+    [70,130,36,40,38,22,135,60,78,92]); // larguras fixas, não '*' — com '*' numa só coluna ela
     // engole 100% do espaço sobrando da paisagem (781pt) de uma vez, abrindo um vão enorme
     // só ali; com todas fixas e a soma abaixo da largura da página, sobra uma margem comum
-    // à direita (normal), em vez de um buraco no meio da tabela. "Bomba" segue a 2ª mais larga
-    // (120) porque o nome real da bomba (ex. "SSA - DIESEL S10 01") é texto longo; "Diferença
-    // por pull" continua a mais larga (130) por ter tamanho variável (vários pulls por linha).
-    // A coluna nova "Aferição anterior" (58) mostra data+média do registro anterior desta mesma
-    // bomba em duas linhas (célula com \n) — por isso cabe estreita. Pra abrir espaço pra ela
-    // sem estourar a página, "Bomba" (era 130), "Tanque(s)" (era 48), "Litragem padrão" (era 50),
-    // "Diferença por pull" (era 155) e "Status" (era 88) foram todas encolhidas um pouco.
+    // à direita (normal), em vez de um buraco no meio da tabela. "Bomba" (130) e "Diferença por
+    // pull" (135) seguem as mais largas por terem texto longo/variável (nome real da bomba,
+    // lista de pulls); "Status" (92) e "Aferição anterior" (78) foram alargadas pra caber o
+    // texto numa linha só ("Dentro da margem", "28/11 — +120 ml"). Em troca, "Unidade",
+    // "Tanque(s)", "Data", "Litragem padrão" e "Pulls" foram encolhidas — têm texto bem mais
+    // curto (números, datas, "20 L") e toleram melhor a quebra ocasional de um nome de unidade
+    // mais comprido (ex. "Vitória da Conquista") em duas linhas.
     // a soma dessas 10 larguras (701pt) fica bem abaixo dos 781,89pt úteis da página em
     // paisagem — a diferença (~80pt, 4pt×2 lados×10 colunas) é a folga que o padding de cada
     // célula consome por fora (ver comentário no pdfStyledTable); sem essa folga, "Status" saía
