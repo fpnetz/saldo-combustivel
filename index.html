@@ -1418,7 +1418,7 @@ let MARGEM_BOMBA_L = { ok: 0.04, warn: 0.08 }; // litros de diferença média ab
 // dentro da margem: até 0,04 l (até 40ml) · fora da margem: 0,041 a 0,08 l (41 a 80ml) ·
 // divergente: acima de 0,08 l (ex.: 0,09 a 0,20 l = 90 a 200ml, sem teto fixo acima disso)
 
-const APP_BUILD = "2026-12-29-v123";
+const APP_BUILD = "2026-12-29-v124";
 
 /* Rede de segurança global: qualquer erro não tratado (síncrono ou em promise)
    agora aparece como um aviso visível, em vez de "não acontecer nada".
@@ -1711,8 +1711,8 @@ function reguaGradiente(){
 }
 // HTML do slider + marcas + leitura — `key` identifica o campo (ex. "bombaId|0") e é usado
 // só pra casar o slider com o input numérico correspondente na hora de ligar os eventos
-function reguaAfericaoHtml(key, valorLitros){
-  const ml = Math.round((Number(valorLitros)||0)*1000);
+function reguaAfericaoHtml(key, valorMl){
+  const ml = Math.round(Number(valorMl)||0);
   const clamp = Math.round(Math.max(-REGUA_AFERICAO_RANGE_ML, Math.min(REGUA_AFERICAO_RANGE_ML, ml))/10)*10;
   return `
     <div class="regua-afericao" data-regua="${key}">
@@ -1724,9 +1724,11 @@ function reguaAfericaoHtml(key, valorLitros){
       <div class="regua-afericao-readout"></div>
     </div>`;
 }
-// liga o slider de uma régua ao input numérico (em litros) já existente — os dois lados ficam
-// sincronizados: arrastar o slider atualiza o campo (e dispara "input" nele, pra quem já escuta
-// esse campo continuar funcionando sem mudança), e digitar no campo move o slider.
+// liga o slider de uma régua ao input numérico — AGORA os dois já falam a mesma unidade (ml),
+// então a sincronização é direta, sem converter nada aqui; a conversão pra litros (unidade que
+// o resto do sistema usa) acontece à parte, no listener que guarda o valor em afPubState.
+// Arrastar o slider atualiza o campo (e dispara "input" nele, pra esse listener continuar
+// funcionando sem mudança), e digitar no campo move o slider.
 function wireReguaAfericao(container, key, numberInput){
   const regua = container.querySelector(`[data-regua="${key}"]`);
   if(!regua) return;
@@ -1737,17 +1739,16 @@ function wireReguaAfericao(container, key, numberInput){
     readout.textContent = (ml>=0?"+":"")+fmtNum.format(ml)+" ml — "+(STATUS_LABEL_BOMBA[st]||st);
     readout.style.color = `var(--${st})`;
   };
-  atualizarReadout(Math.round((numberInput.value===""?0:Number(numberInput.value)||0)*1000));
+  atualizarReadout(numberInput.value===""?0:Math.round(Number(numberInput.value)||0));
   range.addEventListener("input", ()=>{
     const ml = Number(range.value);
-    numberInput.value = (ml/1000).toFixed(2);
+    numberInput.value = String(ml);
     numberInput.dispatchEvent(new Event("input", {bubbles:true}));
     atualizarReadout(ml);
   });
   numberInput.addEventListener("input", ()=>{
-    const litros = numberInput.value===""?0:Number(numberInput.value);
-    if(Number.isNaN(litros)) return;
-    const ml = Math.round(litros*1000);
+    const ml = numberInput.value===""?0:Number(numberInput.value);
+    if(Number.isNaN(ml)) return;
     const clamp = Math.max(-REGUA_AFERICAO_RANGE_ML, Math.min(REGUA_AFERICAO_RANGE_ML, ml));
     range.value = clamp;
     atualizarReadout(ml);
@@ -6346,19 +6347,28 @@ function renderBombaDiffs(bombaId){
   const wrap = document.getElementById(`afbPubDiffs-${bombaId}`);
   if(!wrap) return;
   if(!qtd){ wrap.innerHTML = ""; return; }
-  wrap.innerHTML = `<label style="display:block;font-size:12px;color:var(--muted);margin:10px 0 5px">Diferença por aferição (litros)</label>
-    <p class="hint" style="margin:-3px 0 8px">Arraste o marcador até a posição que você leu na régua da bomba, ou digite o valor direto.</p>` +
-    arr.map((v,i)=>`
+  // o campo digitado é em ml (número inteiro, igual o que o operador lê na régua física da
+  // bomba) — mas o ESTADO interno (afPubState.bombaDiffs) continua guardado em litros, porque é
+  // isso que classificarBomba, a validação do envio e o salvamento (saveAfericaoBomba) já
+  // esperam; a conversão ml↔litros acontece só aqui, na borda da digitação, pra não precisar
+  // mexer em mais nada no resto do fluxo.
+  wrap.innerHTML = `<label style="display:block;font-size:12px;color:var(--muted);margin:10px 0 5px">Diferença por aferição (ml)</label>
+    <p class="hint" style="margin:-3px 0 8px">Arraste o marcador até a posição que você leu na régua da bomba, ou digite o valor direto — igual o número que aparece na régua (ex: +150 ou -80).</p>` +
+    arr.map((v,i)=>{
+      const ml = v===""?"":Math.round(Number(v)*1000);
+      return `
       <div class="field" style="margin-bottom:8px">
         <label style="font-size:11.5px">Aferição ${i+1}ª</label>
-        <input type="number" step="0.01" class="afb-pub-diff" data-bomba-diff="${bombaId}|${i}" value="${escapeHtml(v)}" placeholder="ex: +0,15">
-        ${reguaAfericaoHtml(`${bombaId}|${i}`, v)}
-      </div>`).join("");
+        <input type="number" step="1" class="afb-pub-diff" data-bomba-diff="${bombaId}|${i}" value="${ml}" placeholder="ex: +150">
+        ${reguaAfericaoHtml(`${bombaId}|${i}`, ml===""?0:ml)}
+      </div>`;
+    }).join("");
   wrap.querySelectorAll("[data-bomba-diff]").forEach(diffInp=>{
     const key = diffInp.dataset.bombaDiff;
     diffInp.addEventListener("input", ()=>{
       const [bid, idx] = key.split("|");
-      afPubState.bombaDiffs[bid][Number(idx)] = diffInp.value;
+      const val = diffInp.value;
+      afPubState.bombaDiffs[bid][Number(idx)] = val===""?"":String(Number(val)/1000);
     });
     wireReguaAfericao(wrap, key, diffInp);
   });
