@@ -1418,7 +1418,7 @@ let MARGEM_BOMBA_L = { ok: 0.04, warn: 0.08 }; // litros de diferença média ab
 // dentro da margem: até 0,04 l (até 40ml) · fora da margem: 0,041 a 0,08 l (41 a 80ml) ·
 // divergente: acima de 0,08 l (ex.: 0,09 a 0,20 l = 90 a 200ml, sem teto fixo acima disso)
 
-const APP_BUILD = "2026-12-29-v124";
+const APP_BUILD = "2026-12-29-v125";
 
 /* Rede de segurança global: qualquer erro não tratado (síncrono ou em promise)
    agora aparece como um aviso visível, em vez de "não acontecer nada".
@@ -3763,6 +3763,21 @@ async function gerarComprovantePdf(c, u, listaLancamentos){
     content.push(pdfH2("Observação"));
     content.push({ text:c.observacao, fontSize:9.5, color:PDFC.INK, margin:[0,0,0,10] });
   }
+  // assinatura eletrônica — fecha o comprovante com o nome do responsável estilizado (negrito +
+  // itálico) acima de uma linha, igual um campo de assinatura em papel, mais uma declaração com
+  // protocolo e data/hora do envio logo abaixo. Não é desenho (não tem canvas de assinar) — é
+  // "eletrônica" no sentido de que o nome registrado no formulário É a assinatura.
+  content.push({ margin:[0,20,0,0], stack:[
+    { text:c.responsavelNome||"—", fontSize:15, italics:true, bold:true, color:PDFC.INK },
+    { canvas:[{type:'line', x1:0, y1:4, x2:220, y2:4, lineWidth:1, lineColor:PDFC.GRAY}] },
+    { text:"Assinatura eletrônica do responsável", fontSize:7.5, color:PDFC.GRAY, margin:[0,3,0,8] },
+    { text:[
+        "Declaro que as informações registradas neste comprovante são verdadeiras. Assinado eletronicamente por ",
+        { text:c.responsavelNome||"—", bold:true },
+        c.isPreposto ? " (preposto/terceirizado)" : (c.matricula ? ` (matrícula ${c.matricula})` : ""),
+        ` em ${new Date(c.criadoEm).toLocaleString("pt-BR")} · Protocolo ${c.protocolo}.`,
+      ], fontSize:7.5, color:PDFC.GRAY },
+  ]});
   // relatório de aferição anexado: foto OU documento (ex: PDF exportado de outro sistema),
   // sempre como página(s) própria(s) no FINAL do comprovante — ver baixarComprovanteComAnexos
   await baixarComprovanteComAnexos(content, `comprovante-afericao-${c.protocolo}.pdf`, c.anexosLivres);
