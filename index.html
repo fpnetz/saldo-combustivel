@@ -3845,7 +3845,7 @@ async function gerarComprovantePdf(c, u, listaLancamentos){
     content.push(pdfStyledTable(
       ["Bomba","Tanque(s) vinculado(s)","Qtd. aferições","Qtd. por aferição (L)","Diferença total (L)","Status"],
       c.bombas.map(b=>{
-        const status = classificarBomba(b.diferencaTotal/1000);
+        const status = classificarBomba(b.diferencaMedia);
         return [b.numero, b.tanquesTxt, b.qtd, fmtNum.format(b.litragemPadrao),
           (b.diferencaTotal>=0?"+":"")+fmtLFino(b.diferencaTotal)+(b.urgente?" ⚠":""),
           { __status:status, texto:STATUS_LABEL_BOMBA[status]||status }];
@@ -3853,7 +3853,7 @@ async function gerarComprovantePdf(c, u, listaLancamentos){
       { numCols:[2,3,4] }
     ));
     c.bombas.forEach(b=>{
-      content.push(pdfReguaBombaBloco(b.numero, b.tanquesTxt, b.diferencaTotal/1000));
+      content.push(pdfReguaBombaBloco(b.numero, b.tanquesTxt, b.diferencaMedia));
     });
     content.push(pdfLegendaRegua());
     const fotosBomba = [];
@@ -6743,7 +6743,7 @@ async function confirmarEnvioAfericao(u, r){
     bombasComprovante.push({
       numero:b.numero,
       tanquesTxt: tanquesDaBomba(u,b).map(t=>t.numero).join(", ")||"—",
-      qtd: diffs.length, litragemPadrao:20, diferencaTotal,
+      qtd: diffs.length, litragemPadrao:20, diferencaTotal, diferencaMedia,
       urgente: Math.abs(diferencaTotal) > 2.5,
       ultimaTxt: ultima ? `${fmtDate(ultima.data)} — ${(ultima.diferencaMedia>=0?"+":"")}${fmtLFino(ultima.diferencaMedia)}` : null,
     });
