@@ -3814,15 +3814,30 @@ function pdfReguaBombaSvg(diferencaMediaL){
     `<polygon points="${(mx-5).toFixed(1)},-2 ${(mx+5).toFixed(1)},-2 ${mx.toFixed(1)},6" fill="${PDFC.INK}"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h+4}" viewBox="0 -4 ${w} ${h+4}">${rects}${ticks}${marcador}</svg>`;
 }
-function pdfReguaBombaBloco(nomeBomba, tanquesTxt, diferencaMediaL, diferencaAbsMediaL){
+// tabela de detalhe: prova cada uma das aferições feitas naquela bomba (em ml, e a
+// conversão em L), na ordem em que foram lançadas — fica logo acima da régua daquela bomba
+function pdfTabelaDetalheAfericoes(diffsL){
+  return pdfStyledTable(
+    ["Aferição","Diferença (ml)","Diferença (L)"],
+    diffsL.map((d,i)=>{
+      const ml = Math.round(d*1000);
+      return [ (i+1)+"ª", (ml>=0?"+":"")+fmtNum.format(ml)+" ml", (d>=0?"+":"")+fmtLFino(d) ];
+    }),
+    { numCols:[1,2] }
+  );
+}
+function pdfReguaBombaBloco(nomeBomba, tanquesTxt, diferencaMediaL, diferencaAbsMediaL, diffsL){
   // classificação usa a média em módulo (nunca a média com sinal: +100ml e -100ml não são
   // "zero erro", são dois erros opostos) — o marcador na régua continua na posição da média
-  // com sinal, que mostra a direção/tendência do erro
+  // com sinal, que mostra a direção/tendência do erro; a tabela de detalhe acima da régua é
+  // quem prova cada aferição individual feita (uma bomba/tanque por bloco, empilhados)
   const status = classificarBomba(diferencaAbsMediaL != null ? diferencaAbsMediaL : Math.abs(diferencaMediaL));
+  const temDetalhe = Array.isArray(diffsL) && diffsL.length>0;
   const ml = Math.round(diferencaMediaL*1000);
   return { unbreakable:true, margin:[0,9,0,0], stack:[
     { text:`Bomba: ${nomeBomba}`, fontSize:10, bold:true, color:PDFC.INK, margin:[0,0,0,4] },
     { text:`Tanque(s): ${tanquesTxt}`, fontSize:8, color:PDFC.GRAY, margin:[0,0,0,5] },
+    ...(temDetalhe ? [pdfTabelaDetalheAfericoes(diffsL)] : []),
     { svg: pdfReguaBombaSvg(diferencaMediaL), width:460, margin:[0,0,0,3] },
     { columns:[
       { width:92, text:"-200", fontSize:7.5, color:PDFC.GRAY },
@@ -3892,7 +3907,7 @@ async function gerarComprovantePdf(c, u, listaLancamentos){
       { numCols:[2,3,4] }
     ));
     c.bombas.forEach(b=>{
-      content.push(pdfReguaBombaBloco(b.numero, b.tanquesTxt, b.diferencaMedia, b.diferencaAbsMedia));
+      content.push(pdfReguaBombaBloco(b.numero, b.tanquesTxt, b.diferencaMedia, b.diferencaAbsMedia, b.diffsL));
     });
     content.push(pdfLegendaRegua());
     const fotosBomba = [];
@@ -6784,6 +6799,7 @@ async function confirmarEnvioAfericao(u, r){
       tanquesTxt: tanquesDaBomba(u,b).map(t=>t.numero).join(", ")||"—",
       qtd: diffs.length, litragemPadrao:20, diferencaTotal, diferencaMedia,
       diferencaAbsMedia: mediaAbsoluta(diffs), // usada pra classificar (ok/fora da margem/divergente) no comprovante
+      diffsL: diffs.slice(), // guarda cada aferição individual (em L) pra provar o detalhe no comprovante
       urgente: Math.abs(diferencaTotal) > 2.5,
       ultimaTxt: ultima ? `${fmtDate(ultima.data)} — ${(ultima.diferencaMedia>=0?"+":"")}${fmtLFino(ultima.diferencaMedia)}` : null,
     });
