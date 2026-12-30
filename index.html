@@ -3795,9 +3795,9 @@ function pdfHeaderAfericao(marca, larguraLinha, u, c){
 // régua visual por bomba (faixas pastéis + marcador preto na diferença média) — mesma lógica
 // de margem/cores do slider interativo da digitação (MARGEM_BOMBA_L / reguaGradiente), só que
 // desenhada como SVG (canvas nativo do pdfmake tem bug de altura de bloco — ver diffTrendPdfContent)
-function pdfReguaBombaSvg(diferencaMediaL, corMarcador){
+function pdfReguaBombaSvg(posicaoL){
   const w = 460, h = 17, range = REGUA_AFERICAO_RANGE_ML;
-  const ml = Math.max(-range, Math.min(range, Math.round(diferencaMediaL*1000)));
+  const ml = Math.max(-range, Math.min(range, Math.round(posicaoL*1000)));
   const okPct = (MARGEM_BOMBA_L.ok*1000/range), warnPct = (MARGEM_BOMBA_L.warn*1000/range);
   const bandas = [
     [-1, -warnPct, PDFC_PASTEL.BAD], [-warnPct, -okPct, PDFC_PASTEL.WARN], [-okPct, okPct, PDFC_PASTEL.OK],
@@ -3810,15 +3810,12 @@ function pdfReguaBombaSvg(diferencaMediaL, corMarcador){
     return `<line x1="${tx.toFixed(1)}" y1="0" x2="${tx.toFixed(1)}" y2="${h}" stroke="#ffffff" stroke-width="1" opacity="0.6"/>`;
   }).join("");
   const mx = x(ml/range);
-  // a seta usa a cor da classificação REAL da bomba (baseada na média em módulo de cada
-  // aferição, calculada em pdfReguaBombaBloco), não a cor da faixa onde a média com sinal
-  // caiu — evitando o marcador parecer "amarelo" numa bomba cujo status é "Divergente"
-  // (ex: aferições +110/-120/+95/+130 ml: média com sinal = +54 ml, cai na faixa âmbar da
-  // régua, mas a variação de cada aferição é grande o bastante pra classificar como
-  // divergente; a seta agora fica vermelha mesmo apontando pra dentro da faixa âmbar)
-  const corSeta = corMarcador || PDFC.INK;
-  const marcador = `<line x1="${mx.toFixed(1)}" y1="-2" x2="${mx.toFixed(1)}" y2="${h+2}" stroke="${corSeta}" stroke-width="2"/>` +
-    `<polygon points="${(mx-5).toFixed(1)},-2 ${(mx+5).toFixed(1)},-2 ${mx.toFixed(1)},6" fill="${corSeta}"/>`;
+  // a seta é sempre preta; quem muda é a POSIÇÃO dela (ver pdfReguaBombaBloco: a posição
+  // vem da variação real — média em módulo — que é a mesma usada pra classificar a bomba,
+  // não da média com sinal, que pode cancelar erros opostos e cair numa faixa de cor
+  // diferente da classificação real exibida no texto abaixo da régua)
+  const marcador = `<line x1="${mx.toFixed(1)}" y1="-2" x2="${mx.toFixed(1)}" y2="${h+2}" stroke="${PDFC.INK}" stroke-width="2"/>` +
+    `<polygon points="${(mx-5).toFixed(1)},-2 ${(mx+5).toFixed(1)},-2 ${mx.toFixed(1)},6" fill="${PDFC.INK}"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h+4}" viewBox="0 -4 ${w} ${h+4}">${rects}${ticks}${marcador}</svg>`;
 }
 // tabela de detalhe: prova cada uma das aferições feitas naquela bomba (em ml, e a
@@ -3849,10 +3846,18 @@ function pdfTabelaDetalheAfericoes(diffsL, encerranteIniciais, encerranteFinais)
 }
 function pdfReguaBombaBloco(nomeBomba, tanquesTxt, diferencaMediaL, diferencaAbsMediaL, diffsL, encerranteIniciais, encerranteFinais){
   // classificação usa a média em módulo (nunca a média com sinal: +100ml e -100ml não são
-  // "zero erro", são dois erros opostos) — o marcador na régua continua na posição da média
-  // com sinal, que mostra a direção/tendência do erro; a tabela de detalhe acima da régua é
-  // quem prova cada aferição individual feita (uma bomba/tanque por bloco, empilhados)
-  const status = classificarBomba(diferencaAbsMediaL != null ? diferencaAbsMediaL : Math.abs(diferencaMediaL));
+  // "zero erro", são dois erros opostos). A SETA na régua tem que ficar de acordo com essa
+  // mesma classificação — por isso ela é posicionada pela média em módulo (com o sinal da
+  // média assinada só pra manter o lado/direção visual), e não pela média com sinal "crua",
+  // que pode cancelar erros opostos e cair visualmente numa faixa de cor mais branda do que
+  // o status real (ex: +110/-120/+95/+130 ml dá média assinada +54 ml — cairia na faixa
+  // âmbar — mas média em módulo 113,75 ml, que é "Divergente"; a seta agora vai pra dentro
+  // da faixa vermelha, batendo com o texto). O texto "+Xml" exibido abaixo da régua continua
+  // mostrando a média COM sinal, que é informação à parte (mostra a tendência do erro).
+  const abs = diferencaAbsMediaL != null ? diferencaAbsMediaL : Math.abs(diferencaMediaL);
+  const status = classificarBomba(abs);
+  const sinal = diferencaMediaL < 0 ? -1 : 1;
+  const posicaoRegua = sinal * abs;
   const temDetalhe = Array.isArray(diffsL) && diffsL.length>0;
   const ml = Math.round(diferencaMediaL*1000);
   const corStatus = status==="ok"?PDFC.GREEN:(status==="warn"?PDFC.AMBER:PDFC.RED);
@@ -3860,7 +3865,7 @@ function pdfReguaBombaBloco(nomeBomba, tanquesTxt, diferencaMediaL, diferencaAbs
     { text:`Bomba: ${nomeBomba}`, fontSize:10, bold:true, color:PDFC.INK, margin:[0,0,0,4] },
     { text:`Tanque(s): ${tanquesTxt}`, fontSize:8, color:PDFC.GRAY, margin:[0,0,0,5] },
     ...(temDetalhe ? [pdfTabelaDetalheAfericoes(diffsL, encerranteIniciais, encerranteFinais)] : []),
-    { svg: pdfReguaBombaSvg(diferencaMediaL, corStatus), width:460, margin:[0,0,0,3] },
+    { svg: pdfReguaBombaSvg(posicaoRegua), width:460, margin:[0,0,0,3] },
     { columns:[
       { width:92, text:"-200", fontSize:7.5, color:PDFC.GRAY },
       { width:92, text:"-100", fontSize:7.5, color:PDFC.GRAY, alignment:'center' },
