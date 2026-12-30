@@ -808,6 +808,19 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .af-combo-empty{padding:10px 12px;font-size:12.5px;color:var(--muted)}
 .upload-box.required{border-color:color-mix(in srgb, var(--bad) 55%, var(--line))}
 .upload-box.required.has-file{border-color:var(--teal)}
+/* força todo <input type="date"> do sistema a exibir dd/mm/aaaa, independente do idioma/SO
+   do computador do usuário (o texto nativo do campo de data segue a configuração regional do
+   Windows/Chrome, não o "lang" da página — em PC configurado em inglês aparece mm/dd/aaaa) */
+.brdate-wrap{position:relative;display:inline-block;width:100%}
+.brdate-wrap input[type="date"]{color:transparent;caret-color:transparent}
+.brdate-wrap input[type="date"]::-webkit-datetime-edit,
+.brdate-wrap input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+.brdate-wrap input[type="date"]::-webkit-datetime-edit-text,
+.brdate-wrap input[type="date"]::-webkit-datetime-edit-day-field,
+.brdate-wrap input[type="date"]::-webkit-datetime-edit-month-field,
+.brdate-wrap input[type="date"]::-webkit-datetime-edit-year-field{color:transparent}
+.brdate-label{position:absolute;left:11px;top:0;bottom:0;display:flex;align-items:center;
+  pointer-events:none;font:inherit;color:var(--ink);font-size:13.5px}
 </style>
 </head>
 <body>
@@ -6923,6 +6936,33 @@ document.getElementById("afMesHoje").addEventListener("click", ()=>{
   document.getElementById("afMes").value = new Date().toISOString().slice(0,7);
   renderAfericao();
 });
+
+// garante dd/mm/aaaa em TODOS os <input type="date"> do sistema, mesmo os que ainda vão
+// ser criados em telas renderizadas depois (relatórios, cadastro, aferição pública etc.) —
+// não precisa mexer em cada formulário individualmente nem na leitura/escrita do .value
+// (que continua em yyyy-mm-dd normalmente, só o texto exibido muda). Roda em intervalo
+// porque o valor também é setado programaticamente em vários lugares (input.value = "..."),
+// o que não dispara evento de input/change.
+function enhanceDateInputsBR(){
+  document.querySelectorAll('input[type="date"]:not([data-brdate])').forEach(function(inp){
+    inp.setAttribute('data-brdate','1');
+    const wrap = document.createElement('span');
+    wrap.className = 'brdate-wrap';
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+    const label = document.createElement('span');
+    label.className = 'brdate-label';
+    wrap.appendChild(label);
+  });
+  document.querySelectorAll('.brdate-wrap > input[type="date"]').forEach(function(inp){
+    const label = inp.parentNode.querySelector(':scope > .brdate-label');
+    if(!label) return;
+    const txt = inp.value ? fmtDate(inp.value) : "";
+    if(label.textContent !== txt) label.textContent = txt;
+  });
+}
+setInterval(enhanceDateInputsBR, 400);
+enhanceDateInputsBR();
 
 document.getElementById("appBuild").textContent = APP_BUILD;
 initTheme();
