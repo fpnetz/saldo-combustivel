@@ -3726,8 +3726,11 @@ function diffTrendPdfContent(tanque, listaLancamentos){
 // só pro comprovante de aferição, com o título em Poppins, barra colorida da marca da unidade
 // e o hall de informações com Unidade/Data/Responsável/Protocolo, decidido junto com o usuário)
 function pdfHeaderAfericao(marca, larguraLinha, u, c){
+  // só "width" (sem "fit" com altura fixa) — mesma lógica já usada em pdfHeaderContent,
+  // que preserva a proporção original de cada logo (Atlântico e Boa Vista têm proporções
+  // bem diferentes; "fit" com caixa fixa espremia/distorcia uma das duas)
   const logoNode = marca.logoDataUrl
-    ? { image: marca.logoDataUrl, fit:[150,55], margin:[0,0,0,0] }
+    ? { image: marca.logoDataUrl, width:130, margin:[0,0,0,0] }
     : { text:marca.nome, color:marca.cor, bold:true, fontSize:13, margin:[0,0,0,0] };
   const header = [
     { columns:[
@@ -3808,10 +3811,6 @@ async function gerarComprovantePdf(c, u, listaLancamentos){
   const marca = marcaParaSelecao([u]);
   const content = [];
   content.push(...pdfHeaderAfericao(marca, 523, u, c));
-  if(c.proximaAfericaoVencimento){
-    content.push({ text:`Próxima aferição: até ${fmtDate(c.proximaAfericaoVencimento)} (${c.proximaAfericaoLabel||""})`,
-      fontSize:9.5, bold:true, color:PDFC.TEAL_DARK, margin:[0,0,0,10] });
-  }
   if(c.tanques.length){
     content.push(pdfH2("Aferição de tanque (saldo físico)"));
     content.push(pdfStyledTable(
