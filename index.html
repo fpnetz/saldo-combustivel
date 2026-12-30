@@ -3653,7 +3653,9 @@ function marcaPadrao(){
 }
 function marcaParaSelecao(lista){
   if(lista && lista.length===1 && lista[0] && lista[0].logoDataUrl){
-    return { nome: lista[0].nome, cor: PDFC.TEAL, logoDataUrl: lista[0].logoDataUrl };
+    // "cor" é opcional no cadastro da unidade — quando a unidade tem logo própria (ex: Boa
+    // Vista) mas não tem uma cor cadastrada, cai no teal padrão (mesma cor do resto do sistema)
+    return { nome: lista[0].nome, cor: lista[0].cor||PDFC.TEAL, logoDataUrl: lista[0].logoDataUrl };
   }
   return marcaPadrao();
 }
