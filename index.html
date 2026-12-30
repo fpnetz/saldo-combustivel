@@ -3815,18 +3815,32 @@ function pdfReguaBombaSvg(diferencaMediaL){
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h+4}" viewBox="0 -4 ${w} ${h+4}">${rects}${ticks}${marcador}</svg>`;
 }
 // tabela de detalhe: prova cada uma das aferições feitas naquela bomba (em ml, e a
-// conversão em L), na ordem em que foram lançadas — fica logo acima da régua daquela bomba
-function pdfTabelaDetalheAfericoes(diffsL){
-  return pdfStyledTable(
-    ["Aferição","Diferença (ml)","Diferença (L)"],
-    diffsL.map((d,i)=>{
-      const ml = Math.round(d*1000);
-      return [ (i+1)+"ª", (ml>=0?"+":"")+fmtNum.format(ml)+" ml", (d>=0?"+":"")+fmtLFino(d) ];
-    }),
-    { numCols:[1,2] }
-  );
+// conversão em L), na ordem em que foram lançadas — fica logo acima da régua daquela bomba.
+// Quando o encerrante (hodômetro/totalizador) inicial e/ou final foi informado, entram mais
+// duas colunas provando a leitura bruta de CADA aferição (um par inicial/final por linha,
+// como foi digitado no formulário); aferição sem leitura mostra "—" nessas colunas, sem
+// travar o resto da tabela.
+function pdfTabelaDetalheAfericoes(diffsL, encerranteIniciais, encerranteFinais){
+  const temEncerrante = (Array.isArray(encerranteIniciais) && encerranteIniciais.some(v=>v!=null)) || (Array.isArray(encerranteFinais) && encerranteFinais.some(v=>v!=null));
+  const headers = temEncerrante
+    ? ["Aferição","Encerrante inicial (L)","Encerrante final (L)","Diferença (ml)","Diferença (L)"]
+    : ["Aferição","Diferença (ml)","Diferença (L)"];
+  const numCols = temEncerrante ? [1,2,3,4] : [1,2];
+  const fmtEnc = (v)=> v==null ? "—" : fmtNumFino.format(v);
+  const rows = diffsL.map((d,i)=>{
+    const ml = Math.round(d*1000);
+    const base = [ (i+1)+"ª" ];
+    if(temEncerrante){
+      const encIni = (encerranteIniciais&&encerranteIniciais[i]!=null) ? encerranteIniciais[i] : null;
+      const encFim = (encerranteFinais&&encerranteFinais[i]!=null) ? encerranteFinais[i] : null;
+      base.push(fmtEnc(encIni), fmtEnc(encFim));
+    }
+    base.push((ml>=0?"+":"")+fmtNum.format(ml)+" ml", (d>=0?"+":"")+fmtLFino(d));
+    return base;
+  });
+  return pdfStyledTable(headers, rows, { numCols });
 }
-function pdfReguaBombaBloco(nomeBomba, tanquesTxt, diferencaMediaL, diferencaAbsMediaL, diffsL){
+function pdfReguaBombaBloco(nomeBomba, tanquesTxt, diferencaMediaL, diferencaAbsMediaL, diffsL, encerranteIniciais, encerranteFinais){
   // classificação usa a média em módulo (nunca a média com sinal: +100ml e -100ml não são
   // "zero erro", são dois erros opostos) — o marcador na régua continua na posição da média
   // com sinal, que mostra a direção/tendência do erro; a tabela de detalhe acima da régua é
@@ -3837,7 +3851,7 @@ function pdfReguaBombaBloco(nomeBomba, tanquesTxt, diferencaMediaL, diferencaAbs
   return { unbreakable:true, margin:[0,9,0,0], stack:[
     { text:`Bomba: ${nomeBomba}`, fontSize:10, bold:true, color:PDFC.INK, margin:[0,0,0,4] },
     { text:`Tanque(s): ${tanquesTxt}`, fontSize:8, color:PDFC.GRAY, margin:[0,0,0,5] },
-    ...(temDetalhe ? [pdfTabelaDetalheAfericoes(diffsL)] : []),
+    ...(temDetalhe ? [pdfTabelaDetalheAfericoes(diffsL, encerranteIniciais, encerranteFinais)] : []),
     { svg: pdfReguaBombaSvg(diferencaMediaL), width:460, margin:[0,0,0,3] },
     { columns:[
       { width:92, text:"-200", fontSize:7.5, color:PDFC.GRAY },
@@ -3907,7 +3921,7 @@ async function gerarComprovantePdf(c, u, listaLancamentos){
       { numCols:[2,3,4] }
     ));
     c.bombas.forEach(b=>{
-      content.push(pdfReguaBombaBloco(b.numero, b.tanquesTxt, b.diferencaMedia, b.diferencaAbsMedia, b.diffsL));
+      content.push(pdfReguaBombaBloco(b.numero, b.tanquesTxt, b.diferencaMedia, b.diferencaAbsMedia, b.diffsL, b.encerranteIniciais, b.encerranteFinais));
     });
     content.push(pdfLegendaRegua());
     const fotosBomba = [];
@@ -6166,7 +6180,7 @@ async function initPublicAfericao(){
   }catch(e){ afericoesBomba = []; }
   lancamentos = []; suprimentos = [];
   session = { user:"link-publico", role:"publico", nome:"Link público de aferição", unidadeId:null };
-  afPubState = { unidadeId:null, bombaQtd:{}, bombaDiffs:{} };
+  afPubState = { unidadeId:null, bombaQtd:{}, bombaDiffs:{}, bombaEncInicial:{}, bombaEncFinal:{} };
   renderPublicAfericao();
 }
 
@@ -6525,6 +6539,17 @@ function renderBombaDiffs(bombaId){
   const arr = st.bombaDiffs[bombaId];
   while(arr.length < qtd) arr.push("");
   arr.length = qtd;
+  // encerrante (hodômetro/totalizador) inicial e final — um par por aferição, lado a lado;
+  // OBRIGATÓRIO (prova no comprovante), mas não entra na conta da diferença, que continua
+  // vindo do campo em ml abaixo, igual já funcionava antes
+  if(!st.bombaEncInicial[bombaId]) st.bombaEncInicial[bombaId] = [];
+  const arrEncIni = st.bombaEncInicial[bombaId];
+  while(arrEncIni.length < qtd) arrEncIni.push("");
+  arrEncIni.length = qtd;
+  if(!st.bombaEncFinal[bombaId]) st.bombaEncFinal[bombaId] = [];
+  const arrEnc = st.bombaEncFinal[bombaId];
+  while(arrEnc.length < qtd) arrEnc.push("");
+  arrEnc.length = qtd;
   const wrap = document.getElementById(`afbPubDiffs-${bombaId}`);
   if(!wrap) return;
   if(!qtd){ wrap.innerHTML = ""; return; }
@@ -6540,6 +6565,12 @@ function renderBombaDiffs(bombaId){
       return `
       <div class="field" style="margin-bottom:8px">
         <label style="font-size:11.5px">Aferição ${i+1}ª</label>
+        <div class="grid2" style="margin-bottom:8px">
+          <div class="field" style="margin-bottom:0"><label style="font-size:11px">Encerrante inicial</label>
+            <input type="number" step="0.01" class="afb-pub-enc-inicial" data-bomba-enc-inicial="${bombaId}|${i}" value="${arrEncIni[i]||""}" placeholder="ex: 10452,30"></div>
+          <div class="field" style="margin-bottom:0"><label style="font-size:11px">Encerrante final</label>
+            <input type="number" step="0.01" class="afb-pub-enc-final" data-bomba-enc-final="${bombaId}|${i}" value="${arrEnc[i]||""}" placeholder="ex: 10472,32"></div>
+        </div>
         <input type="number" step="1" class="afb-pub-diff" data-bomba-diff="${bombaId}|${i}" value="${ml}" placeholder="ex: +150">
         ${reguaAfericaoHtml(`${bombaId}|${i}`, ml===""?0:ml)}
       </div>`;
@@ -6552,6 +6583,28 @@ function renderBombaDiffs(bombaId){
       afPubState.bombaDiffs[bid][Number(idx)] = val===""?"":String(Number(val)/1000);
     });
     wireReguaAfericao(wrap, key, diffInp);
+  });
+  wrap.querySelectorAll("[data-bomba-enc-inicial]").forEach(encInp=>{
+    const key = encInp.dataset.bombaEncInicial;
+    encInp.addEventListener("input", ()=>{
+      const [bid, idx] = key.split("|");
+      afPubState.bombaEncInicial[bid][Number(idx)] = encInp.value;
+    });
+  });
+  wrap.querySelectorAll("[data-bomba-enc-final]").forEach(encInp=>{
+    const key = encInp.dataset.bombaEncFinal;
+    encInp.addEventListener("input", ()=>{
+      const [bid, idx] = key.split("|");
+      afPubState.bombaEncFinal[bid][Number(idx)] = encInp.value;
+      // conveniência: preenche automaticamente o "encerrante inicial" da PRÓXIMA aferição
+      // com o final desta (encadeado), se ainda estiver vazio — o operador pode sobrescrever
+      const idxN = Number(idx);
+      const proximoIni = wrap.querySelector(`[data-bomba-enc-inicial="${bid}|${idxN+1}"]`);
+      if(proximoIni && !proximoIni.value){
+        proximoIni.value = encInp.value;
+        afPubState.bombaEncInicial[bid][idxN+1] = encInp.value;
+      }
+    });
   });
 }
 // aplica a marca (logo + cor) do cabeçalho do link público de aferição — Atlântico por
@@ -6582,7 +6635,7 @@ function renderPublicAfericao(){
         <button class="btn btn-primary" id="afPubNova" type="button" style="width:100%;margin-top:18px">Registrar outra aferição</button>
       </div>`;
     document.getElementById("afPubNova").addEventListener("click", ()=>{
-      afPubState = { unidadeId:null, bombaQtd:{}, bombaDiffs:{} };
+      afPubState = { unidadeId:null, bombaQtd:{}, bombaDiffs:{}, bombaEncInicial:{}, bombaEncFinal:{} };
       renderPublicAfericao();
     });
     return;
@@ -6672,7 +6725,7 @@ function renderPublicAfericao(){
   });
 
   document.getElementById("afPubTrocarUnidade").addEventListener("click", ()=>{
-    afPubState = { unidadeId:null, bombaQtd:{}, bombaDiffs:{} };
+    afPubState = { unidadeId:null, bombaQtd:{}, bombaDiffs:{}, bombaEncInicial:{}, bombaEncFinal:{} };
     renderPublicAfericao();
   });
 
@@ -6697,7 +6750,18 @@ function renderPublicAfericao(){
         showToast(`Preencha a diferença de todas as ${qtd} aferição(ões) da bomba ${b.numero}.`);
         return;
       }
-      bombasParaSalvar.push({ b, diffs });
+      // encerrante (hodômetro/totalizador) inicial e final de cada aferição — prova no
+      // comprovante; não entra na conta da diferença, mas é OBRIGATÓRIO preencher os dois,
+      // em todas as aferições da bomba, pra poder enviar
+      const encIniciais = (st.bombaEncInicial[b.id]||[]).map(v=>v!=null && v!=="" ? Number(v) : null);
+      while(encIniciais.length < qtd) encIniciais.push(null);
+      const encFinais = (st.bombaEncFinal[b.id]||[]).map(v=>v!=null && v!=="" ? Number(v) : null);
+      while(encFinais.length < qtd) encFinais.push(null);
+      if(encIniciais.some(v=>v===null || Number.isNaN(v)) || encFinais.some(v=>v===null || Number.isNaN(v))){
+        showToast(`Preencha o encerrante inicial e final de todas as ${qtd} aferição(ões) da bomba ${b.numero}.`);
+        return;
+      }
+      bombasParaSalvar.push({ b, diffs, encIniciais, encFinais });
     }
     if(!bombasParaSalvar.length){
       showToast("Preencha a aferição de pelo menos uma bomba.");
@@ -6777,7 +6841,7 @@ async function confirmarEnvioAfericao(u, r){
   const tanquesComprovante = [];
 
   const bombasComprovante = [];
-  for(const { b, diffs } of bombasParaSalvar){
+  for(const { b, diffs, encIniciais, encFinais } of bombasParaSalvar){
     const diferencaMedia = diffs.reduce((s,d)=>s+d,0)/diffs.length;
     const diferencaTotal = Math.round(diffs.reduce((s,d)=>s+d,0)*1000)/1000;
     const status = classificarBomba(mediaAbsoluta(diffs));
@@ -6787,7 +6851,13 @@ async function confirmarEnvioAfericao(u, r){
       id: "afb-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),
       unidadeId:u.id, bombaId:b.id, data,
       modoSimplificado:true, litragemPadrao:20, qtdAfericoes:diffs.length, diferencas:diffs,
-      pulls: diffs.map(d=>({ diferenca:d })), // compatível com o histórico já existente (usa pulls.length)
+      // compatível com o histórico já existente (usa pulls.length) + encerrante inicial/final
+      // de cada aferição, quando informado (campo extra só pra prova/registro, não usado na conta)
+      pulls: diffs.map((d,i)=>({
+        diferenca:d,
+        encerranteInicial: (encIniciais&&encIniciais[i]!=null) ? encIniciais[i] : undefined,
+        encerranteFinal: (encFinais&&encFinais[i]!=null) ? encFinais[i] : undefined,
+      })),
       diferencaMedia, status, anexoAssetId:null,
       obs:"Registrado via link de aferição.",
       responsavelNome: nome, responsavelMatricula: isPreposto?null:matricula,
@@ -6800,6 +6870,8 @@ async function confirmarEnvioAfericao(u, r){
       qtd: diffs.length, litragemPadrao:20, diferencaTotal, diferencaMedia,
       diferencaAbsMedia: mediaAbsoluta(diffs), // usada pra classificar (ok/fora da margem/divergente) no comprovante
       diffsL: diffs.slice(), // guarda cada aferição individual (em L) pra provar o detalhe no comprovante
+      encerranteIniciais: encIniciais ? encIniciais.slice() : [],
+      encerranteFinais: encFinais ? encFinais.slice() : [],
       urgente: Math.abs(diferencaTotal) > 2.5,
       ultimaTxt: ultima ? `${fmtDate(ultima.data)} — ${(ultima.diferencaMedia>=0?"+":"")}${fmtLFino(ultima.diferencaMedia)}` : null,
     });
