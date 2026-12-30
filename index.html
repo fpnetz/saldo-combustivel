@@ -375,6 +375,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .diff-af{color:var(--teal-ink)}
 .saida-val{font-weight:700}
 .att-chip{display:inline-flex;gap:4px;color:var(--muted);font-size:12px}
+.att-chip-link{background:none;border:none;color:var(--teal-ink);cursor:pointer;font:inherit;font-weight:600;padding:0;margin-left:8px;text-decoration:underline}
 .tipo-af{color:var(--teal-ink);font-weight:600}
 .tipo-af-tag{display:inline-block;font-size:11px;font-weight:700;color:var(--teal-ink);background:color-mix(in srgb, var(--teal) 14%, var(--paper));padding:2px 8px;border-radius:999px}
 .empty{padding:48px 16px;text-align:center;color:var(--muted)}
@@ -1444,8 +1445,20 @@ let lancamentos = [];  // flat list
 let agendamentos = []; // [{id,unidadeId,tanqueId,data,obs,criadoPor,criadoEm}]
 // aferição de bomba (teste de precisão do bico, separado da aferição de saldo físico/régua):
 // [{id,unidadeId,bombaId,data,litragemPadrao,encerranteInicial,pulls:[{litragem,encerranteFinal}],
-//   diferencaMedia,status,obs,criadoPor,criadoEm}]
+//   diferencaMedia,status,obs,criadoPor,criadoEm,comprovanteId}] — comprovanteId só existe nos
+// registros feitos pelo link público (ver comprovantesAfericao abaixo); registros antigos ou
+// lançados pelo modal interno (openNovaAfericaoBomba) não têm comprovante, então "Ver recibo"
+// cai de volta pra tentar casar por unidade+data antes de desistir.
 let afericoesBomba = [];
+// comprovantes gerados pelo link público de aferição (?af=1) — já ficam salvos desde sempre
+// (dbNs.doc("comprovantesAfericao/"+id).set(...)) mas nunca eram recarregados nem exibidos
+// de volta no painel admin; cada comprovante guarda TUDO que entra no PDF gerado na hora do
+// envio (bombas[].diffsL/encerranteIniciais/encerranteFinais, etc.) — ver "Ver recibo" na
+// aba Aferição e na Consulta, que reabrem/reexportam esse mesmo PDF sob demanda, sem duplicar
+// nada novo no banco: [{id,protocolo,unidadeId,data,responsavelNome,matricula,isPreposto,
+//   observacao,tanques:[],bombas:[{numero,tanquesTxt,qtd,diferencaMedia,diffsL,
+//   encerranteIniciais,encerranteFinais,...}],criadoEm}]
+let comprovantesAfericao = [];
 // Suprimento: lançado por GRUPO de bomba (não por tanque individual) + data — um registro
 // por grupo/dia. id = unidadeId+"__"+grupoKey+"__"+data (upsert, igual ao lançamento).
 // [{id,unidadeId,grupoKey,tanqueIds,data,supEntrada,supSaida,obs,criadoPor,criadoEm}]
@@ -1535,6 +1548,10 @@ async function initData(){
     const abRes = await dbNs.collection("afericoesBomba").get();
     if(abRes && abRes.docs && abRes.docs.length){
       afericoesBomba = abRes.docs.filter(d=>d.exists).map(d=>d.data()).filter(Boolean);
+    }
+    const cmpRes = await dbNs.collection("comprovantesAfericao").get();
+    if(cmpRes && cmpRes.docs && cmpRes.docs.length){
+      comprovantesAfericao = cmpRes.docs.filter(d=>d.exists).map(d=>d.data()).filter(Boolean);
     }
     const spRes = await dbNs.collection("suprimentos").get();
     if(spRes && spRes.docs && spRes.docs.length){
@@ -2373,6 +2390,11 @@ function rowHtml(r){
   // a etiqueta "Aferição" já aparece no badge de status (cls.status==="af") — aqui só
   // o responsável, pra não repetir a palavra duas vezes na mesma linha
   const tipoSub = ehAfericao && responsaveis ? ` · <span class="tipo-af">${escapeHtml(responsaveis)}</span>` : "";
+  // se a unidade também registrou aferição de BOMBA no mesmo dia (mesmo link público, outra
+  // frente do formulário), mostra aqui o atalho pro recibo completo — vínculo por
+  // unidade+data, já que o comprovante de bomba não referencia tanque/lançamento nenhum
+  const recibo = comprovantesAfericao.find(c=>c.unidadeId===r.u.id && c.data===r.data);
+  const reciboChip = recibo ? `<button type="button" class="att-chip att-chip-link" data-ver-recibo="${recibo.id}" title="Ver recibo da aferição de bomba deste dia">Recibo ⛽</button>` : "";
   return `<tr data-id="${r.id}">
       <td class="unit-cell"><b>${r.u.nome}</b><span>${r.produto} · ${tanquesTxt} · ${fmtL(r.tanques.reduce((s,t)=>s+(t.capacidade||0),0))} cap.${r.oc?` · ${fmtPct.format(r.oc.pct)}% ocupado`:""}${tipoSub}</span></td>
       <td>${fmtDate(r.data)}</td>
@@ -2383,7 +2405,7 @@ function rowHtml(r){
       <td class="num">${fisicoTxt}</td>
       <td class="num ${diffClass}">${diffTxt}</td>
       <td>${badgeHtml(r.cls)}</td>
-      <td><span class="att-chip">${att>0? att+" anexo"+(att>1?"s":"") : "—"}</span></td>
+      <td><span class="att-chip">${att>0? att+" anexo"+(att>1?"s":"") : "—"}</span>${reciboChip}</td>
     </tr>`;
 }
 function renderTable(){
@@ -2410,6 +2432,9 @@ function renderTable(){
   }
   [...tbody.querySelectorAll("tr[data-id]")].forEach(tr=>{
     tr.addEventListener("click",()=>openDetalhe(tr.dataset.id));
+  });
+  tbody.querySelectorAll("[data-ver-recibo]").forEach(btn=>{
+    btn.addEventListener("click",(e)=>{ e.stopPropagation(); abrirReciboAfericao(btn.dataset.verRecibo); });
   });
 }
 /* ===================== Rendering: Panorama ===================== */
@@ -3322,6 +3347,10 @@ function renderAfericao(){
         const diferencaTotal = Math.round((a.diferencas||a.pulls.map(p=>p.diferenca)).reduce((s,d)=>s+(d||0),0)*1000)/1000;
         const urgente = Math.abs(diferencaTotal) > LIMITE_URGENTE_L;
         const st = classificarBomba(mediaAbsoluta(a.pulls.map(p=>p.diferenca))); // recalcula com a margem atual, não usa a.status salvo
+        // recibo completo (comprovante gerado no envio do link público) — nem toda aferição
+        // tem um (registro antigo, ou lançado pelo modal interno em vez do link), então o
+        // botão só aparece quando acha o comprovante correspondente (ver comprovanteDaAfericaoBomba)
+        const recibo = comprovanteDaAfericaoBomba(a);
         return `<tr data-id="${a.id}">
           <td>${fmtDate(a.data)}</td>
           <td>Bomba ${b?b.numero:"?"}</td>
@@ -3329,12 +3358,15 @@ function renderAfericao(){
           <td class="num">${a.pulls.length}</td>
           <td class="num">${(a.diferencaMedia>=0?"+":"")}${fmtLFino(a.diferencaMedia)}</td>
           <td><span class="afericao-pill ${st}">${STATUS_LABEL_BOMBA[st]||st}</span>${urgente?`<div class="afer-urgente">⚠ Solicitar urgentemente aferição da bomba</div>`:""}</td>
-          <td>${a.anexoAssetId?`<a href="${a.anexoAssetId}" target="_blank" rel="noopener" class="att-chip">1 anexo</a>`:`<span class="att-chip">—</span>`}</td>
+          <td>${a.anexoAssetId?`<a href="${a.anexoAssetId}" target="_blank" rel="noopener" class="att-chip">1 anexo</a>`:`<span class="att-chip">—</span>`}${recibo?`<button type="button" class="att-chip att-chip-link" data-ver-recibo="${recibo.id}">Ver recibo</button>`:""}</td>
           <td>${podeExcluir?`<button class="btn btn-ghost" data-excluir-afb="${a.id}" style="padding:4px 10px">Excluir</button>`:""}</td>
         </tr>`;
       }).join("");
       histBody.querySelectorAll("[data-excluir-afb]").forEach(el=>{
         el.addEventListener("click", ()=>excluirAfericaoBomba(el.dataset.excluirAfb));
+      });
+      histBody.querySelectorAll("[data-ver-recibo]").forEach(el=>{
+        el.addEventListener("click", ()=>abrirReciboAfericao(el.dataset.verRecibo));
       });
     }
   }
@@ -5072,6 +5104,87 @@ function openDetalhe(id){
       await excluirLancamento(btn.dataset.delLanc);
       backdrop.remove();
     });
+  });
+}
+// localiza o comprovante (recibo) de uma aferição de bomba salva — por comprovanteId direto
+// quando existe (registros novos, feitos pelo link público de aferição); senão tenta achar
+// por unidade+data (registros antigos sem o vínculo, ou lançados pelo modal interno
+// openNovaAfericaoBomba, que nunca gera comprovante — nesse caso o resultado é null mesmo,
+// e o botão "Ver recibo" simplesmente não aparece pra essa linha)
+function comprovanteDaAfericaoBomba(a){
+  if(a.comprovanteId){
+    const porId = comprovantesAfericao.find(c=>c.id===a.comprovanteId);
+    if(porId) return porId;
+  }
+  return comprovantesAfericao.find(c=>c.unidadeId===a.unidadeId && c.data===a.data) || null;
+}
+// corpo (HTML, só leitura) do recibo completo — mesma informação do comprovante em PDF
+// (tabela por bomba com hodômetro/diferença de cada aferição + status), só que reaproveitada
+// na tela do painel, aberta a partir de "Ver recibo" (histórico de bomba na aba Aferição, ou
+// do indicador "Recibo ⛽" na Consulta)
+function reciboBodyHtml(c, u){
+  const bombasHtml = (c.bombas||[]).map(b=>{
+    const diffsL = b.diffsL || [];
+    const status = classificarBomba(b.diferencaAbsMedia!=null ? b.diferencaAbsMedia : mediaAbsoluta(diffsL));
+    const temHod = (b.encerranteIniciais||[]).some(v=>v!=null) || (b.encerranteFinais||[]).some(v=>v!=null);
+    const fmtEnc = (v)=> v==null ? "—" : fmtNumFino.format(v);
+    const linhas = diffsL.map((d,i)=>{
+      const ml = Math.round(d*1000);
+      const enc = temHod ? `<td class="num">${fmtEnc(b.encerranteIniciais&&b.encerranteIniciais[i])}</td><td class="num">${fmtEnc(b.encerranteFinais&&b.encerranteFinais[i])}</td>` : "";
+      return `<tr><td>${i+1}ª</td>${enc}<td class="num">${(ml>=0?"+":"")+fmtNum.format(ml)} ml</td><td class="num">${(d>=0?"+":"")+fmtLFino(d)}</td></tr>`;
+    }).join("");
+    const headerExtra = temHod ? "<th>Hodômetro inicial</th><th>Hodômetro final</th>" : "";
+    return `
+      <div style="margin:14px 0">
+        <div style="font-weight:700">Bomba ${escapeHtml(b.numero)} <span style="font-weight:400;color:var(--muted)">— tanque(s) ${escapeHtml(b.tanquesTxt||"—")}</span></div>
+        <div class="table-wrap" style="margin-top:6px"><table class="rpt-table">
+          <thead><tr><th>Aferição</th>${headerExtra}<th class="num">Diferença (ml)</th><th class="num">Diferença (L)</th></tr></thead>
+          <tbody>${linhas}</tbody>
+        </table></div>
+        <div style="margin-top:6px"><span class="afericao-pill ${status}">${STATUS_LABEL_BOMBA[status]||status} — média ${(b.diferencaMedia>=0?"+":"")}${fmtLFino(b.diferencaMedia)}</span>${b.urgente?`<div class="afer-urgente">⚠ Solicitar urgentemente aferição da bomba</div>`:""}</div>
+      </div>`;
+  }).join("");
+  return `
+    <p class="hint">${fmtDate(c.data)} · Protocolo ${escapeHtml(c.protocolo)}</p>
+    <div class="calc-preview">
+      <div class="row"><span>Unidade</span><b>${escapeHtml(u?u.nome:"—")}</b></div>
+      <div class="row"><span>Responsável</span><b>${escapeHtml(c.responsavelNome||"—")}</b></div>
+      <div class="row"><span>${c.isPreposto?"Condição":"Matrícula"}</span><b>${c.isPreposto?"Preposto/terceirizado":escapeHtml(c.matricula||"—")}</b></div>
+    </div>
+    <div class="section-label" style="margin-top:14px">Aferição de bomba</div>
+    ${bombasHtml || '<p class="muted">Nenhuma bomba neste comprovante.</p>'}
+    ${c.observacao ? `<div class="section-label" style="margin-top:14px">Observação</div><p style="font-size:13px">${escapeHtml(c.observacao)}</p>` : ""}
+  `;
+}
+// abre o recibo completo numa modal (só leitura) e permite reexportar o mesmo PDF sob
+// demanda (reaproveita gerarComprovantePdf, igual ao gerado no momento do envio do link —
+// nada fica salvo de novo, é a mesma função rodando de novo a partir do dado já salvo)
+function abrirReciboAfericao(comprovanteId){
+  const c = comprovantesAfericao.find(x=>x.id===comprovanteId);
+  if(!c){ showToast("Recibo não encontrado."); return; }
+  const u = unidades.find(x=>x.id===c.unidadeId);
+  const html = `
+    <div class="modal-backdrop" id="reciboBackdrop">
+      <div class="modal">
+        <div class="modal-head"><h2>Recibo de aferição — ${escapeHtml(u?u.nome:"—")}</h2><button class="close-x" id="reciboClose">&times;</button></div>
+        <div class="modal-body">${reciboBodyHtml(c, u)}</div>
+        <div class="modal-foot">
+          <button class="btn btn-primary" id="reciboExportar">Exportar PDF</button>
+          <button class="btn btn-ghost" id="reciboFechar">Fechar</button>
+        </div>
+      </div>
+    </div>`;
+  document.body.insertAdjacentHTML("beforeend", html);
+  const backdrop = document.getElementById("reciboBackdrop");
+  document.getElementById("reciboClose").onclick = ()=>backdrop.remove();
+  document.getElementById("reciboFechar").onclick = ()=>backdrop.remove();
+  backdrop.addEventListener("click",(e)=>{ if(e.target===backdrop) backdrop.remove(); });
+  document.getElementById("reciboExportar").addEventListener("click", async ()=>{
+    const btn = document.getElementById("reciboExportar");
+    btn.disabled = true; btn.textContent = "Gerando...";
+    try{ await gerarComprovantePdf(c, u, []); }
+    catch(e){ console.error("[saldo] falha ao reexportar recibo:", e); showToast("Não foi possível gerar o PDF do recibo."); }
+    finally{ if(document.body.contains(btn)){ btn.disabled = false; btn.textContent = "Exportar PDF"; } }
   });
 }
 const assetsCache = {};
@@ -6862,6 +6975,13 @@ async function confirmarEnvioAfericao(u, r){
   const { nome, isPreposto, matricula, data, obs, bombasParaSalvar, anexoLivreFile } = r;
   const tanquesComprovante = [];
 
+  // id do comprovante gerado ANTES de salvar as bombas (não depois), só pra poder gravar
+  // esse mesmo id em cada registro de bomba (campo comprovanteId) — é o vínculo exato que o
+  // painel admin usa pra abrir "Ver recibo" a partir do histórico de aferição de bomba, sem
+  // precisar adivinhar por unidade+data (que pode ambiguar se a mesma unidade registrar mais
+  // de uma vez no mesmo dia)
+  const comprovanteId = "cmp-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);
+
   const bombasComprovante = [];
   for(const { b, diffs, encIniciais, encFinais } of bombasParaSalvar){
     const diferencaMedia = diffs.reduce((s,d)=>s+d,0)/diffs.length;
@@ -6871,7 +6991,7 @@ async function confirmarEnvioAfericao(u, r){
     const ultima = historico.length ? historico[historico.length-1] : null;
     const registro = {
       id: "afb-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),
-      unidadeId:u.id, bombaId:b.id, data,
+      unidadeId:u.id, bombaId:b.id, data, comprovanteId,
       modoSimplificado:true, litragemPadrao:20, qtdAfericoes:diffs.length, diferencas:diffs,
       // compatível com o histórico já existente (usa pulls.length) + encerrante inicial/final
       // de cada aferição, quando informado (campo extra só pra prova/registro, não usado na conta)
@@ -6910,7 +7030,7 @@ async function confirmarEnvioAfericao(u, r){
 
   const protocolo = "AF-"+protocoloTimestampLocal();
   const comprovante = {
-    id: "cmp-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),
+    id: comprovanteId,
     protocolo, unidadeId:u.id, data,
     responsavelNome: nome, matricula: isPreposto?null:matricula, isPreposto,
     observacao: obs,
