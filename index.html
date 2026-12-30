@@ -3482,6 +3482,15 @@ function pdfTint(hex, factor){
   return '#' + [mix(r),mix(g),mix(b)].map(v=>v.toString(16).padStart(2,'0')).join('');
 }
 function pdfNow(){ return new Date().toLocaleString("pt-BR"); }
+// timestamp compacto (AAAAMMDDHHmmss) pro número de protocolo — usa os componentes de data
+// LOCAIS do Date (getFullYear/getMonth/...), nunca toISOString(), que retorna em UTC (ex:
+// 14:49:53 UTC quando no Brasil, UTC-3, são 11:49:53) e deixava o protocolo com um horário
+// diferente do resto do comprovante (assinatura, "gerado em", etc., que usam toLocaleString).
+function protocoloTimestampLocal(d){
+  d = d || new Date();
+  return "" + d.getFullYear() + pad2(d.getMonth()+1) + pad2(d.getDate()) +
+    pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds());
+}
 function pdfHeaderContent(titulo, subLinhas, marca, larguraLinha){
   marca = marca || marcaPadrao();
   const brandNode = marca.logoDataUrl
@@ -6899,7 +6908,7 @@ async function confirmarEnvioAfericao(u, r){
   // próxima quinzena de aferição desta unidade, pra avisar a pessoa e deixar registrado no comprovante
   const proxima = proximaJanelaApos(data, u.estado, u.nome);
 
-  const protocolo = "AF-"+new Date().toISOString().replace(/[-:T.Z]/g,"").slice(0,14);
+  const protocolo = "AF-"+protocoloTimestampLocal();
   const comprovante = {
     id: "cmp-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),
     protocolo, unidadeId:u.id, data,
