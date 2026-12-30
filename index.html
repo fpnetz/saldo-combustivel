@@ -196,12 +196,11 @@ header.top .brand-logo-img{height:31px}
 /* cabeçalho do link público de aferição: logo maior + título em negrito preto + barra colorida
    da marca (Atlântico ou a logo própria da unidade) — só aqui, não mexe no .login-brand
    genérico usado pelo login e pelos outros links públicos */
-/* cabeçalho público de aferição: empilhado (logo em cima, título+subtítulo embaixo,
-   alinhados à esquerda) em vez de duas colunas espremidas lado a lado — ficava poluído
-   com logo + ícone + título + subtítulo tudo disputando a mesma linha */
-#afPublico .af-pub-brand-header{display:flex;flex-direction:column;gap:12px;margin-bottom:0}
-#afPublico .af-pub-brand-header .brand-logo-img{height:38px;max-width:190px;object-fit:contain;align-self:flex-start}
-#afPublico .af-pub-brand-title{font-weight:800;font-size:17px;letter-spacing:.01em;color:var(--ink)}
+/* cabeçalho público de aferição: logo à esquerda, título à direita, os dois alinhados
+   na mesma linha (título sem ícone/subtítulo — ficava poluído com tudo junto) */
+#afPublico .af-pub-brand-header{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:0}
+#afPublico .af-pub-brand-header .brand-logo-img{height:40px;max-width:200px;object-fit:contain}
+#afPublico .af-pub-brand-title{font-weight:800;font-size:17px;letter-spacing:.01em;color:var(--ink);text-align:right}
 #afPublico .af-pub-brand-bar{height:3px;border-radius:999px;margin:10px 0 16px;background:var(--teal)}
 .login-card h1{font-size:21px;margin:0 0 4px;font-family:"IBM Plex Sans",system-ui,sans-serif;color:var(--login-ink);font-weight:700}
 .login-card p.lede{color:var(--login-muted);font-size:13px;margin:0 0 24px}
