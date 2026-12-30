@@ -3823,7 +3823,7 @@ function pdfReguaBombaSvg(diferencaMediaL){
 function pdfTabelaDetalheAfericoes(diffsL, encerranteIniciais, encerranteFinais){
   const temEncerrante = (Array.isArray(encerranteIniciais) && encerranteIniciais.some(v=>v!=null)) || (Array.isArray(encerranteFinais) && encerranteFinais.some(v=>v!=null));
   const headers = temEncerrante
-    ? ["Aferição","Encerrante inicial (L)","Encerrante final (L)","Diferença (ml)","Diferença (L)"]
+    ? ["Aferição","Hodômetro inicial","Hodômetro final","Diferença (ml)","Diferença (L)"]
     : ["Aferição","Diferença (ml)","Diferença (L)"];
   const numCols = temEncerrante ? [1,2,3,4] : [1,2];
   const fmtEnc = (v)=> v==null ? "—" : fmtNumFino.format(v);
@@ -6566,9 +6566,9 @@ function renderBombaDiffs(bombaId){
       <div class="field" style="margin-bottom:8px">
         <label style="font-size:11.5px">Aferição ${i+1}ª</label>
         <div class="grid2" style="margin-bottom:8px">
-          <div class="field" style="margin-bottom:0"><label style="font-size:11px">Encerrante inicial</label>
+          <div class="field" style="margin-bottom:0"><label style="font-size:11px">Hodômetro inicial</label>
             <input type="number" step="0.01" class="afb-pub-enc-inicial" data-bomba-enc-inicial="${bombaId}|${i}" value="${arrEncIni[i]||""}" placeholder="ex: 10452,30"></div>
-          <div class="field" style="margin-bottom:0"><label style="font-size:11px">Encerrante final</label>
+          <div class="field" style="margin-bottom:0"><label style="font-size:11px">Hodômetro final</label>
             <input type="number" step="0.01" class="afb-pub-enc-final" data-bomba-enc-final="${bombaId}|${i}" value="${arrEnc[i]||""}" placeholder="ex: 10472,32"></div>
         </div>
         <input type="number" step="1" class="afb-pub-diff" data-bomba-diff="${bombaId}|${i}" value="${ml}" placeholder="ex: +150">
@@ -6758,7 +6758,7 @@ function renderPublicAfericao(){
       const encFinais = (st.bombaEncFinal[b.id]||[]).map(v=>v!=null && v!=="" ? Number(v) : null);
       while(encFinais.length < qtd) encFinais.push(null);
       if(encIniciais.some(v=>v===null || Number.isNaN(v)) || encFinais.some(v=>v===null || Number.isNaN(v))){
-        showToast(`Preencha o encerrante inicial e final de todas as ${qtd} aferição(ões) da bomba ${b.numero}.`);
+        showToast(`Preencha o hodômetro inicial e final de todas as ${qtd} aferição(ões) da bomba ${b.numero}.`);
         return;
       }
       bombasParaSalvar.push({ b, diffs, encIniciais, encFinais });
