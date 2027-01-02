@@ -618,6 +618,12 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 /* Frota — conclusão da aferição de bomba (binário: Concluída/Pendente, por quinzena) —
    um único card consolidado: navegação + % no topo, depois lista de unidades à esquerda
    e detalhe da unidade selecionada à direita (mesmo layout do modelo aprovado). */
+.afb-subtabs{display:flex;gap:6px;padding:14px 20px 0}
+.afb-subtab{padding:7px 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px;font-weight:600;cursor:pointer}
+.afb-subtab.active{background:var(--teal);border-color:var(--teal);color:#fff}
+.afb-unidade-sel-wrap{display:flex;align-items:center;gap:10px;padding:18px 20px 0}
+.afb-unidade-sel-wrap label{font-size:12.5px;color:var(--muted);font-weight:600}
+.afb-unidade-sel-wrap select{flex:0 1 320px}
 .afb-nav-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid var(--line)}
 .afb-nav-mid{display:flex;align-items:center;gap:10px}
 .afb-nav-btn{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;flex-shrink:0}
@@ -632,8 +638,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .afb-bar-fill{height:100%;border-radius:999px;transition:width .2s}
 .afb-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
 @media (max-width:640px){.afb-kpis{grid-template-columns:1fr}}
-.afb-kpis .kpi{cursor:default}
-.afb-kpis .kpi:hover{transform:none}
+.afb-kpis .kpi[data-afb-status=""].active{border-color:var(--teal);background:color-mix(in srgb, var(--teal) 10%, var(--paper))}
+.afb-kpis .kpi[data-afb-status="ok"].active{border-color:var(--ok);background:var(--ok-bg)}
+.afb-kpis .kpi[data-afb-status="pend"].active{border-color:var(--afb-pend);background:var(--afb-pend-bg)}
 .dot.afbpend{background:var(--afb-pend)}
 .afb-detail{padding:20px 22px;min-width:0}
 .afb-detail-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
@@ -1174,47 +1181,61 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       </div>
 
       <div class="boletim afb-card" style="margin-top:20px" id="afbFrotaCard" hidden>
-        <div class="afb-nav-row" id="afbNavRow">
-          <div class="afb-nav-mid">
-            <button type="button" class="afb-nav-btn" id="afbNavPrev" aria-label="Quinzena anterior" title="Quinzena anterior">‹</button>
-            <div>
-              <div class="afb-nav-label" id="afbNavLabel"></div>
-              <div class="afb-nav-dates" id="afbNavDates"></div>
-            </div>
-            <button type="button" class="afb-nav-btn" id="afbNavNext" aria-label="Próxima quinzena" title="Próxima quinzena">›</button>
-          </div>
-          <button type="button" class="btn btn-ghost" id="afbEditCronograma" style="padding:4px 10px">Editar cronograma do mês →</button>
+        <div class="afb-subtabs" id="afbSubtabs">
+          <button type="button" class="afb-subtab" data-afb-sub="panorama">Panorama</button>
+          <button type="button" class="afb-subtab" data-afb-sub="unidade">Por unidade</button>
         </div>
-        <div class="afb-pct-wrap" id="afbPctWrap">
-          <div class="afb-pct-row">
-            <span class="afb-pct-num" id="afbPctNum"></span>
-            <span class="afb-pct-desc" id="afbPctDesc"></span>
+
+        <div id="afbPanoramaPane">
+          <div class="afb-nav-row" id="afbNavRow">
+            <div class="afb-nav-mid">
+              <button type="button" class="afb-nav-btn" id="afbNavPrev" aria-label="Quinzena anterior" title="Quinzena anterior">‹</button>
+              <div>
+                <div class="afb-nav-label" id="afbNavLabel"></div>
+                <div class="afb-nav-dates" id="afbNavDates"></div>
+              </div>
+              <button type="button" class="afb-nav-btn" id="afbNavNext" aria-label="Próxima quinzena" title="Próxima quinzena">›</button>
+            </div>
+            <button type="button" class="btn btn-ghost" id="afbEditCronograma" style="padding:4px 10px">Editar cronograma do mês →</button>
           </div>
-          <div class="afb-bar"><div class="afb-bar-fill" id="afbBarFill"></div></div>
-          <div class="afb-kpis" id="afbKpis">
-            <div class="kpi" title="Total de unidades ativas">
-              <div class="n num" id="afbKpiTotal">0</div><div class="l">Total de unidades</div>
+          <div class="afb-pct-wrap" id="afbPctWrap">
+            <div class="afb-pct-row">
+              <span class="afb-pct-num" id="afbPctNum"></span>
+              <span class="afb-pct-desc" id="afbPctDesc"></span>
             </div>
-            <div class="kpi" title="Unidades que já concluíram a aferição de bomba nesta janela">
-              <div class="n num" id="afbKpiOk">0</div><div class="l"><span class="dot ok"></span>Concluídas</div>
-            </div>
-            <div class="kpi" title="Unidades que ainda não concluíram a aferição de bomba nesta janela">
-              <div class="n num" id="afbKpiPend">0</div><div class="l"><span class="dot afbpend"></span>Pendentes</div>
+            <div class="afb-bar"><div class="afb-bar-fill" id="afbBarFill"></div></div>
+            <div class="afb-kpis" id="afbKpis">
+              <div class="kpi" data-afb-status="" role="button" tabindex="0" aria-pressed="false" title="Ver todas as unidades">
+                <div class="n num" id="afbKpiTotal">0</div><div class="l">Total de unidades</div>
+              </div>
+              <div class="kpi" data-afb-status="ok" role="button" tabindex="0" aria-pressed="false" title="Ver unidades Concluídas">
+                <div class="n num" id="afbKpiOk">0</div><div class="l"><span class="dot ok"></span>Concluídas</div>
+              </div>
+              <div class="kpi" data-afb-status="pend" role="button" tabindex="0" aria-pressed="false" title="Ver unidades Pendentes">
+                <div class="n num" id="afbKpiPend">0</div><div class="l"><span class="dot afbpend"></span>Pendentes</div>
+              </div>
             </div>
           </div>
         </div>
-        <div class="afb-detail">
-          <div class="afb-detail-head">
-            <div class="afb-detail-title">
-              <span id="afbSelNome"></span>
-              <span class="af-mark-pill" id="afbSelMarca" hidden></span>
-            </div>
-            <span class="muted" id="afBombaCount"></span>
+
+        <div id="afbUnidadePane" hidden>
+          <div class="afb-unidade-sel-wrap" id="afbUnidadeSelWrap">
+            <label for="afbUnidadeSel">Unidade</label>
+            <select id="afbUnidadeSel"></select>
           </div>
-          <div class="afb-stat-row" id="afbStatRow"></div>
-          <div id="afbBombaList"></div>
-          <div class="afb-hist-label">Histórico</div>
-          <div id="afbHistList"></div>
+          <div class="afb-detail">
+            <div class="afb-detail-head">
+              <div class="afb-detail-title">
+                <span id="afbSelNome"></span>
+                <span class="af-mark-pill" id="afbSelMarca" hidden></span>
+              </div>
+              <span class="muted" id="afBombaCount"></span>
+            </div>
+            <div class="afb-stat-row" id="afbStatRow"></div>
+            <div id="afbBombaList"></div>
+            <div class="afb-hist-label">Histórico</div>
+            <div id="afbHistList"></div>
+          </div>
         </div>
       </div>
 
@@ -3310,6 +3331,8 @@ function diffTrendSvg(tanque, listaLancamentos){
 }
 let afCalDiaSelecionado = null; // "YYYY-MM-DD" do dia expandido no calendário de aferições, ou null
 let afbPeriodoOffset = 0; // 0 = quinzena atual, 1 = anterior, 2 = retrasada... navegação do card de conclusão da frota (aferição de bomba)
+let afbSubview = "panorama"; // "panorama" (gráfico/indicadores da frota) | "unidade" (seletor + detalhe de uma unidade)
+let afbFiltroStatus = ""; // "" = todas, "ok" = só concluídas, "pend" = só pendentes — filtro do seletor de unidade, via os indicadores do Panorama
 // mostra, abaixo do calendário, o que já foi registrado no dia clicado (tanque e/ou bomba) —
 // e, se nada foi registrado ainda, deixa abrir o registro direto desse dia
 function renderAfCalDiaExpand(u, afer){
@@ -3422,8 +3445,18 @@ function renderAfbFrota(unidadeIdSelecionada){
 
   const isAdmin = session.role==="admin";
   const listaUnidades = unidades.filter(unidadeAtiva);
-  document.getElementById("afbNavRow").hidden = !isAdmin;
-  document.getElementById("afbPctWrap").hidden = !isAdmin;
+
+  // sub-abas: só faz sentido pra quem enxerga a frota toda (admin). Controlador vê direto o
+  // detalhe da própria unidade, sem Panorama nem seletor (sempre foi assim).
+  if(!isAdmin) afbSubview = "unidade";
+  document.getElementById("afbSubtabs").hidden = !isAdmin;
+  document.getElementById("afbPanoramaPane").hidden = !isAdmin || afbSubview!=="panorama";
+  document.getElementById("afbUnidadePane").hidden = isAdmin && afbSubview!=="unidade";
+  document.getElementById("afbUnidadeSelWrap").hidden = !isAdmin;
+  document.querySelectorAll("#afbSubtabs .afb-subtab").forEach(btn=>{
+    btn.classList.toggle("active", btn.dataset.afbSub===afbSubview);
+    btn.onclick = ()=>{ afbSubview = btn.dataset.afbSub; renderAfbFrota(unidadeIdSelecionada); };
+  });
 
   let okSelecionada = null, janelaSelecionada;
   if(isAdmin && listaUnidades.length){
@@ -3447,15 +3480,54 @@ function renderAfbFrota(unidadeIdSelecionada){
     nextBtn.onclick = ()=>{ if(afbPeriodoOffset>0){ afbPeriodoOffset--; renderAfbFrota(unidadeIdSelecionada); } };
     nextBtn.disabled = afbPeriodoOffset<=0;
 
-    // indicadores: total, concluídas e pendentes da frota nesta janela — só contagem geral,
-    // a troca de unidade pra ver o detalhe continua pelo seletor "Unidade" no topo da aba
+    // indicadores: total, concluídas e pendentes da frota nesta janela — clicar num deles troca
+    // pra aba "Por unidade" já filtrada por aquela categoria
     document.getElementById("afbKpiTotal").textContent = r.total;
     document.getElementById("afbKpiOk").textContent = r.completas;
     document.getElementById("afbKpiPend").textContent = r.total - r.completas;
+    document.querySelectorAll("#afbKpis .kpi[data-afb-status]").forEach(el=>{
+      const ativo = el.dataset.afbStatus===afbFiltroStatus;
+      el.classList.toggle("active", ativo);
+      el.setAttribute("aria-pressed", ativo ? "true" : "false");
+      const ativar = ()=>{
+        afbFiltroStatus = el.dataset.afbStatus;
+        afbSubview = "unidade";
+        renderAfbFrota(unidadeIdSelecionada);
+      };
+      el.onclick = ativar;
+      el.onkeydown = (e)=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); ativar(); } };
+    });
 
     r.porUnidade.forEach(({u:u2,ok,janela})=>{
       if(u2.id===unidadeIdSelecionada){ okSelecionada = ok; janelaSelecionada = janela; }
     });
+
+    // seletor de unidade da aba "Por unidade", já filtrado pelo indicador escolhido no Panorama
+    const selEl = document.getElementById("afbUnidadeSel");
+    const filtrado = r.porUnidade.filter(({ok})=>{
+      if(afbFiltroStatus==="ok") return ok===true;
+      if(afbFiltroStatus==="pend") return ok===false;
+      return true;
+    });
+    selEl.innerHTML = filtrado.length ? filtrado.map(({u:u2,ok})=>
+      `<option value="${u2.id}"${u2.id===unidadeIdSelecionada?" selected":""}>${u2.nome} — ${ok===null?"sem bomba ativa":ok?"Concluída":"Pendente"}</option>`
+    ).join("") : `<option value="">Nenhuma unidade nesta categoria</option>`;
+    selEl.onchange = ()=>{
+      if(!selEl.value) return;
+      const topoSel = document.getElementById("afUnidade");
+      if(topoSel.disabled) return;
+      topoSel.value = selEl.value;
+      renderAfericao();
+    };
+    // se a unidade atualmente selecionada não está na categoria filtrada, troca pra uma que esteja
+    if(filtrado.length && !filtrado.some(x=>x.u.id===unidadeIdSelecionada)){
+      const topoSel = document.getElementById("afUnidade");
+      if(!topoSel.disabled){
+        topoSel.value = filtrado[0].u.id;
+        renderAfericao();
+        return;
+      }
+    }
   } else {
     // controlador: sem navegação de frota, mas a janela atual da própria unidade ainda vale
     // pros indicadores do painel de detalhe abaixo
