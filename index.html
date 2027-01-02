@@ -640,8 +640,12 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 @media (max-width:860px){.afb-grid{grid-template-columns:1fr}}
 .afb-grid.single-col{grid-template-columns:1fr}
 .afb-grid.single-col .afb-unit-list{display:none}
-.afb-unit-list{display:flex;flex-direction:column;max-height:460px;overflow-y:auto;border-right:1px solid var(--line);padding:8px}
+.afb-unit-list{display:flex;flex-direction:column;max-height:460px;overflow-y:auto;border-right:1px solid var(--line);padding:8px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 @media (max-width:860px){.afb-unit-list{border-right:0;border-bottom:1px solid var(--line);max-height:280px}}
+.afb-unit-list::-webkit-scrollbar{width:8px}
+.afb-unit-list::-webkit-scrollbar-track{background:transparent}
+.afb-unit-list::-webkit-scrollbar-thumb{background:var(--line);border-radius:999px}
+.afb-unit-list::-webkit-scrollbar-thumb:hover{background:var(--muted)}
 .afb-unit-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;background:transparent;border:0;border-radius:8px;cursor:pointer;font:inherit;color:inherit;text-align:left;width:100%}
 .afb-unit-row:hover{background:var(--bg)}
 .afb-unit-row.sel{background:var(--teal);color:#fff}
