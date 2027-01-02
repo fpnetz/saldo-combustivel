@@ -124,6 +124,10 @@
   --bad-bg:#f6e0dd;
   --pend-bg:#eae4f2;
   --pend:#5b4a86;
+  --afb-pend-bg:#fbe4d2;
+  --afb-pend:#b4540a;
+  --afb-navy-bg:#dbe8e2;
+  --afb-navy:#0f4c3a;
   --shadow:0 1px 2px rgba(43,36,32,.06),0 8px 24px -12px rgba(43,36,32,.18);
   --login-bg:#eef1f5; --login-card:#ffffff; --login-ink:#0f172a; --login-muted:#5b6472;
   --login-line:#e2e6ec; --login-field-bg:#ffffff; --login-accent:#2f5fd6; --login-accent-hover:#2650bd;
@@ -136,6 +140,7 @@
     --teal:#36b0ba; --teal-ink:#7fd4db; --red:#e17066;
     --ok:#7bbf8c; --ok-bg:#1c2a1e; --warn:#d9ab54; --warn-bg:#2c2415;
     --bad:#e17066; --bad-bg:#2e1d1a; --pend-bg:#241f30; --pend:#b6a4e3;
+    --afb-pend-bg:#3a2712; --afb-pend:#e3a45f; --afb-navy-bg:#16261f; --afb-navy:#69c7a3;
     --login-bg:#0a0e16; --login-card:#121826; --login-ink:#eef1f5; --login-muted:#8891a3;
     --login-line:#232c3d; --login-field-bg:#0f1420; --login-accent:#3b6fe0; --login-accent-hover:#5283ea;
     color-scheme:dark;
@@ -146,6 +151,7 @@
   --teal:#36b0ba; --teal-ink:#7fd4db; --red:#e17066;
   --ok:#7bbf8c; --ok-bg:#1c2a1e; --warn:#d9ab54; --warn-bg:#2c2415;
   --bad:#e17066; --bad-bg:#2e1d1a; --pend-bg:#241f30; --pend:#b6a4e3;
+  --afb-pend-bg:#3a2712; --afb-pend:#e3a45f; --afb-navy-bg:#16261f; --afb-navy:#69c7a3;
   --login-bg:#0a0e16; --login-card:#121826; --login-ink:#eef1f5; --login-muted:#8891a3;
   --login-line:#232c3d; --login-field-bg:#0f1420; --login-accent:#3b6fe0; --login-accent-hover:#5283ea;
   color-scheme:dark;
@@ -607,6 +613,26 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .afericao-pill.ok{background:var(--ok-bg);color:var(--ok)}
 .afericao-pill.warn{background:var(--warn-bg);color:var(--warn)}
 .afericao-pill.bad{background:var(--bad-bg);color:var(--bad)}
+.afericao-pill.pendlar{background:var(--afb-pend-bg);color:var(--afb-pend)}
+
+/* Frota — conclusão da aferição de bomba (binário: Concluída/Pendente, por quinzena) */
+.afb-nav-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.afb-nav-mid{display:flex;align-items:center;gap:10px}
+.afb-nav-btn{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1}
+.afb-nav-btn:disabled{opacity:.35;cursor:default}
+.afb-nav-label{font-weight:700;font-size:13.5px}
+.afb-nav-dates{font-size:12px;color:var(--muted)}
+.afb-pct-row{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.afb-pct-num{font-family:"Source Serif 4",Georgia,serif;font-size:30px;font-weight:700;line-height:1}
+.afb-pct-desc{font-size:12.5px;color:var(--muted)}
+.afb-bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden;margin-bottom:14px}
+.afb-bar-fill{height:100%;border-radius:999px;transition:width .2s}
+.afb-unit-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;max-height:340px;overflow-y:auto}
+.afb-unit-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;background:var(--paper);border:0;border-bottom:1px solid var(--line);cursor:pointer;font:inherit;color:inherit;text-align:left;width:100%}
+.afb-unit-row:last-child{border-bottom:0}
+.afb-unit-row:hover{background:color-mix(in srgb, var(--teal) 6%, var(--paper))}
+.afb-unit-row.sel{background:color-mix(in srgb, var(--teal) 14%, var(--paper))}
+.afb-unit-row .afb-unit-nome{font-weight:600;font-size:13.5px}
 
 .occ-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 14px;margin:8px 0 2px}
 .occ-row{display:flex;align-items:center;gap:8px;margin:2px 0}
@@ -1141,8 +1167,28 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 
       <div class="boletim">
         <div class="boletim-head"><h2>Vencimento da aferição</h2></div>
-        <p class="hint" style="margin:-4px 0 10px">Ciclo quinzenal: 1ª quinzena (dias 1 a 10) e 2ª quinzena (dias 20 ao fim do mês) de cada mês, com aviso a partir de 5 dias antes do fim do prazo.</p>
+        <p class="hint" style="margin:-4px 0 10px" id="afVencHint">Ciclo quinzenal conforme o cronograma configurado, com aviso a partir de 5 dias antes do fim do prazo.</p>
         <div id="afVencList"></div>
+      </div>
+
+      <div class="boletim" style="margin-top:20px" id="afbFrotaCard" hidden>
+        <div class="afb-nav-row">
+          <div class="afb-nav-mid">
+            <button type="button" class="afb-nav-btn" id="afbNavPrev" aria-label="Quinzena anterior" title="Quinzena anterior">‹</button>
+            <div>
+              <div class="afb-nav-label" id="afbNavLabel"></div>
+              <div class="afb-nav-dates" id="afbNavDates"></div>
+            </div>
+            <button type="button" class="afb-nav-btn" id="afbNavNext" aria-label="Próxima quinzena" title="Próxima quinzena">›</button>
+          </div>
+          <button type="button" class="btn btn-ghost" id="afbEditCronograma" style="padding:4px 10px">Editar cronograma do mês →</button>
+        </div>
+        <div class="afb-pct-row">
+          <span class="afb-pct-num" id="afbPctNum"></span>
+          <span class="afb-pct-desc" id="afbPctDesc"></span>
+        </div>
+        <div class="afb-bar"><div class="afb-bar-fill" id="afbBarFill"></div></div>
+        <div class="afb-unit-list" id="afbUnitList"></div>
       </div>
 
       <div class="boletim" style="margin-top:20px">
@@ -1720,13 +1766,39 @@ function afericoesDaBomba(bombaId){
 function bombaAferidaNaJanela(bombaId, janela){
   return afericoesBomba.some(a=>a.bombaId===bombaId && a.data>=janela.inicio && a.data<=janela.fim);
 }
+// conclusão binária (Concluída/Pendente) da aferição de bomba de UMA unidade numa janela: todas as
+// bombas ativas precisam estar aferidas dentro da janela. null = unidade sem bomba ativa (não entra na conta).
+function unidadeBombaOkNaJanela(u, janela){
+  const bombasAtivasU = bombasDaUnidade(u).filter(bombaAtiva);
+  if(!bombasAtivasU.length) return null;
+  return bombasAtivasU.every(b=>bombaAferidaNaJanela(b.id, janela));
+}
+// conclusão da frota (todas as unidades do papel atual) pra uma quinzena (offset quinzenas atrás da atual)
+function frotaConclusaoBomba(listaUnidades, offset){
+  const hoje = dstr(new Date());
+  const janelaRef = janelaOffset(hoje, null, null, null, offset); // janela "de referência" (regra padrão), só pra rótulo/datas
+  let total=0, completas=0;
+  const porUnidade = listaUnidades.map(u=>{
+    const janela = janelaOffset(hoje, u.estado, u.nome, u.id, offset);
+    const ok = unidadeBombaOkNaJanela(u, janela);
+    if(ok!==null){ total++; if(ok) completas++; }
+    return { u, janela, ok };
+  });
+  return { total, completas, pct: total ? Math.round(completas/total*100) : 0, porUnidade, janelaRef };
+}
+function corFaixaConclusao(pct){
+  if(pct<=20) return { bg:"var(--bad-bg)", fg:"var(--bad)" };
+  if(pct<=45) return { bg:"var(--afb-pend-bg)", fg:"var(--afb-pend)" };
+  if(pct<=80) return { bg:"color-mix(in srgb, var(--teal) 14%, var(--paper))", fg:"var(--teal-ink)" };
+  return { bg:"var(--afb-navy-bg)", fg:"var(--afb-navy)" };
+}
 // mesmo ciclo quinzenal usado na aferição de saldo físico (janelaAtual), mas cobrando
 // a aferição de precisão do bico de cada bomba, não a leitura de régua do tanque
 function proximaAfericaoBomba(bomba, unidade){
   const todas = afericoesDaBomba(bomba.id);
   const ultima = todas.length ? todas[todas.length-1].data : null;
   const hoje = dstr(new Date());
-  const janela = janelaAtual(hoje, unidade && unidade.estado, unidade && unidade.nome);
+  const janela = janelaAtual(hoje, unidade && unidade.estado, unidade && unidade.nome, unidade && unidade.id);
   const aferidaNaJanela = bombaAferidaNaJanela(bomba.id, janela);
   const fimDate = new Date(janela.fim+"T00:00:00Z");
   const diffDias = Math.round((fimDate - new Date(hoje+"T00:00:00Z"))/86400000);
@@ -2598,39 +2670,82 @@ function openFeriadosModal(u){
     renderLista(); renderAfericao();
   });
 }
-function janelaAtual(hojeIso, uf, cidade){
+// ---- Cronograma de aferição: regra padrão (dia X ao dia Y de cada quinzena), configurável,
+// com exceção opcional por unidade. Por padrão reproduz o ciclo clássico (1-10 / 20-fim do mês).
+const CRONOGRAMA_PADRAO = { q1:{ini:1,fim:10}, q2:{ini:20,fim:0} }; // fim:0 = fim do mês
+function cronogramaCfg(){
+  const cfg = configGeral.cronogramaAfericao;
+  if(!cfg) return { padrao: CRONOGRAMA_PADRAO, excecoes: {} };
+  return { padrao: Object.assign({}, CRONOGRAMA_PADRAO, cfg.padrao), excecoes: cfg.excecoes || {} };
+}
+function regraCronograma(unidadeId){
+  const cfg = cronogramaCfg();
+  const exc = unidadeId && cfg.excecoes[unidadeId];
+  return (exc && exc.ativo && exc.regra) ? exc.regra : cfg.padrao;
+}
+async function salvarCronograma(novoCfg){
+  configGeral = Object.assign({}, configGeral, { cronogramaAfericao: novoCfg });
+  if(!dbAvailable || !dbNs){ showToast("Sem conexão com o banco — alterado só nesta sessão."); return; }
+  try{ await dbNs.doc("config/geral").set(configGeral); }
+  catch(e){ showToast("Não foi possível salvar no servidor."); }
+}
+function janelaAtual(hojeIso, uf, cidade, unidadeId){
   const [y,m,d] = hojeIso.split("-").map(Number);
   const ultimoDia = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  if(d<=10){
-    const fim = empurrarSeFeriado(isoYMD(y,m,10), uf, cidade);
-    return { ano:y, mes:m, numero:1, inicio: isoYMD(y,m,1), fim, ativa:true,
-      label:`1ª quinzena (1 a 10/${pad2(m)})` };
+  const regra = regraCronograma(unidadeId);
+  const q1fim = regra.q1.fim, q2ini = regra.q2.ini, q2fimDia = regra.q2.fim || ultimoDia;
+  if(d<=q1fim){
+    const fim = empurrarSeFeriado(isoYMD(y,m,q1fim), uf, cidade);
+    return { ano:y, mes:m, numero:1, inicio: isoYMD(y,m,regra.q1.ini), fim, ativa:true,
+      label:`1ª quinzena (${regra.q1.ini} a ${q1fim}/${pad2(m)})` };
   }
-  if(d<=19){
-    const fim = empurrarSeFeriado(isoYMD(y,m,10), uf, cidade);
-    return { ano:y, mes:m, numero:1, inicio: isoYMD(y,m,1), fim, ativa:false,
-      label:`1ª quinzena (1 a 10/${pad2(m)})` };
+  if(d<q2ini){
+    const fim = empurrarSeFeriado(isoYMD(y,m,q1fim), uf, cidade);
+    return { ano:y, mes:m, numero:1, inicio: isoYMD(y,m,regra.q1.ini), fim, ativa:false,
+      label:`1ª quinzena (${regra.q1.ini} a ${q1fim}/${pad2(m)})` };
   }
-  const fim = empurrarSeFeriado(isoYMD(y,m,ultimoDia), uf, cidade);
-  return { ano:y, mes:m, numero:2, inicio: isoYMD(y,m,20), fim, ativa:true,
-    label:`2ª quinzena (20 a ${ultimoDia}/${pad2(m)})` };
+  const fim = empurrarSeFeriado(isoYMD(y,m,q2fimDia), uf, cidade);
+  return { ano:y, mes:m, numero:2, inicio: isoYMD(y,m,q2ini), fim, ativa:true,
+    label:`2ª quinzena (${q2ini} a ${q2fimDia}/${pad2(m)})` };
 }
 // janela seguinte à que acabou de ser cumprida (usada pra avisar "próxima aferição até ..." logo
 // depois do envio): se a aferição foi feita na 1ª quinzena, a próxima é a 2ª quinzena do mesmo
 // mês; se foi na 2ª quinzena, a próxima é a 1ª quinzena do mês seguinte
-function proximaJanelaApos(dataIso, uf, cidade){
-  const atual = janelaAtual(dataIso, uf, cidade);
+function proximaJanelaApos(dataIso, uf, cidade, unidadeId){
+  const atual = janelaAtual(dataIso, uf, cidade, unidadeId);
+  const regra = regraCronograma(unidadeId);
   if(atual.numero===1){
-    const ultimoDia = new Date(Date.UTC(atual.ano, atual.mes, 0)).getUTCDate();
-    const fim = empurrarSeFeriado(isoYMD(atual.ano, atual.mes, ultimoDia), uf, cidade);
-    return { ano:atual.ano, mes:atual.mes, numero:2, inicio: isoYMD(atual.ano,atual.mes,20), fim,
-      label:`2ª quinzena (20 a ${ultimoDia}/${pad2(atual.mes)})` };
+    const q2fimDia = regra.q2.fim || new Date(Date.UTC(atual.ano, atual.mes, 0)).getUTCDate();
+    const fim = empurrarSeFeriado(isoYMD(atual.ano,atual.mes,q2fimDia), uf, cidade);
+    return { ano:atual.ano, mes:atual.mes, numero:2, inicio: isoYMD(atual.ano,atual.mes,regra.q2.ini), fim,
+      label:`2ª quinzena (${regra.q2.ini} a ${q2fimDia}/${pad2(atual.mes)})` };
   }
   let nm = atual.mes+1, ny = atual.ano;
   if(nm>12){ nm=1; ny++; }
-  const fim = empurrarSeFeriado(isoYMD(ny,nm,10), uf, cidade);
-  return { ano:ny, mes:nm, numero:1, inicio: isoYMD(ny,nm,1), fim,
-    label:`1ª quinzena (1 a 10/${pad2(nm)})` };
+  const fim = empurrarSeFeriado(isoYMD(ny,nm,regra.q1.fim), uf, cidade);
+  return { ano:ny, mes:nm, numero:1, inicio: isoYMD(ny,nm,regra.q1.ini), fim,
+    label:`1ª quinzena (${regra.q1.ini} a ${regra.q1.fim}/${pad2(nm)})` };
+}
+// n quinzenas atrás da atual (0 = atual, 1 = anterior, 2 = retrasada...), pra navegar o histórico
+function janelaOffset(hojeIso, uf, cidade, unidadeId, n){
+  let j = janelaAtual(hojeIso, uf, cidade, unidadeId);
+  for(let i=0;i<n;i++){
+    const regra = regraCronograma(unidadeId);
+    if(j.numero===2){
+      const fim = empurrarSeFeriado(isoYMD(j.ano,j.mes,regra.q1.fim), uf, cidade);
+      j = { ano:j.ano, mes:j.mes, numero:1, inicio: isoYMD(j.ano,j.mes,regra.q1.ini), fim, ativa:false,
+        label:`1ª quinzena (${regra.q1.ini} a ${regra.q1.fim}/${pad2(j.mes)})` };
+    } else {
+      let pm = j.mes-1, py = j.ano;
+      if(pm<1){ pm=12; py--; }
+      const ultimoDia = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+      const q2fimDia = regra.q2.fim || ultimoDia;
+      const fim = empurrarSeFeriado(isoYMD(py,pm,q2fimDia), uf, cidade);
+      j = { ano:py, mes:pm, numero:2, inicio: isoYMD(py,pm,regra.q2.ini), fim, ativa:false,
+        label:`2ª quinzena (${regra.q2.ini} a ${q2fimDia}/${pad2(pm)})` };
+    }
+  }
+  return j;
 }
 function tanqueAferidoNaJanela(tanque, janela){
   return lancamentosDoTanque(tanque.id).some(l=> l.data>=janela.inicio && l.data<=janela.fim && l.saldoFisico!==null && l.saldoFisico!==undefined);
@@ -2647,7 +2762,7 @@ function proximaAfericao(tanque, unidade){
   const ultima = comFisico.length ? comFisico[comFisico.length-1].data : null;
   const hoje = dstr(new Date());
   const u2 = unidade || unidades.find(x=>x.tanques && x.tanques.some(t=>t.id===tanque.id));
-  const janela = janelaAtual(hoje, u2 && u2.estado, u2 && u2.nome);
+  const janela = janelaAtual(hoje, u2 && u2.estado, u2 && u2.nome, u2 && u2.id);
   const aferidaNaJanela = tanqueAferidoNaJanela(tanque, janela);
   const fimDate = new Date(janela.fim+"T00:00:00Z");
   const diffDias = Math.round((fimDate - new Date(hoje+"T00:00:00Z"))/86400000);
@@ -3166,6 +3281,7 @@ function diffTrendSvg(tanque, listaLancamentos){
   </div>`;
 }
 let afCalDiaSelecionado = null; // "YYYY-MM-DD" do dia expandido no calendário de aferições, ou null
+let afbPeriodoOffset = 0; // 0 = quinzena atual, 1 = anterior, 2 = retrasada... navegação do card de conclusão da frota (aferição de bomba)
 // mostra, abaixo do calendário, o que já foi registrado no dia clicado (tanque e/ou bomba) —
 // e, se nada foi registrado ainda, deixa abrir o registro direto desse dia
 function renderAfCalDiaExpand(u, afer){
@@ -3263,6 +3379,141 @@ function renderTabelaPercentual(){
       </tbody>
     </table>`;
 }
+// card de conclusão da frota na aferição de bomba: % (com cor por faixa), navegação por quinzena
+// (atual + histórico) e lista das unidades com status binário (Concluída/Pendente) — clicar numa
+// unidade troca o filtro principal da aba (afUnidade) pra ver o detalhe dela logo abaixo.
+function renderAfbFrota(unidadeIdSelecionada){
+  const padrao = cronogramaCfg().padrao;
+  const hintEl = document.getElementById("afVencHint");
+  if(hintEl) hintEl.textContent = `Ciclo quinzenal: 1ª quinzena (dias ${padrao.q1.ini} a ${padrao.q1.fim}) e 2ª quinzena (dia ${padrao.q2.ini} ao ${padrao.q2.fim||"fim do mês"}) de cada mês, com aviso a partir de 5 dias antes do fim do prazo.`;
+  const card = document.getElementById("afbFrotaCard");
+  if(!card) return;
+  if(session.role!=="admin"){ card.hidden = true; return; }
+  const listaUnidades = unidades.filter(unidadeAtiva);
+  if(!listaUnidades.length){ card.hidden = true; return; }
+  card.hidden = false;
+
+  const r = frotaConclusaoBomba(listaUnidades, afbPeriodoOffset);
+  const faixa = corFaixaConclusao(r.pct);
+
+  document.getElementById("afbNavLabel").textContent = r.janelaRef.label.replace(/ \(.*\)/,"");
+  document.getElementById("afbNavDates").textContent = `${fmtDate(r.janelaRef.inicio)}–${fmtDate(r.janelaRef.fim)}`;
+  const pctNum = document.getElementById("afbPctNum");
+  pctNum.textContent = `${r.pct}%`;
+  pctNum.style.color = faixa.fg;
+  document.getElementById("afbPctDesc").textContent =
+    `da frota concluiu a aferição de bomba nesta janela — ${r.completas} de ${r.total} unidade${r.total===1?"":"s"}`;
+  const fill = document.getElementById("afbBarFill");
+  fill.style.width = r.pct+"%";
+  fill.style.background = faixa.fg;
+
+  const prevBtn = document.getElementById("afbNavPrev");
+  const nextBtn = document.getElementById("afbNavNext");
+  prevBtn.onclick = ()=>{ afbPeriodoOffset++; renderAfbFrota(unidadeIdSelecionada); };
+  nextBtn.onclick = ()=>{ if(afbPeriodoOffset>0){ afbPeriodoOffset--; renderAfbFrota(unidadeIdSelecionada); } };
+  nextBtn.disabled = afbPeriodoOffset<=0;
+
+  const editBtn = document.getElementById("afbEditCronograma");
+  if(editBtn) editBtn.onclick = ()=>openCronogramaModal();
+
+  const listWrap = document.getElementById("afbUnitList");
+  listWrap.innerHTML = r.porUnidade.map(({u,ok})=>{
+    const pillHtml = ok===null ? `<span class="muted" style="font-size:12px">Sem bomba ativa</span>`
+      : ok ? `<span class="afericao-pill ok">Concluída</span>` : `<span class="afericao-pill pendlar">Pendente</span>`;
+    return `<button type="button" class="afb-unit-row${u.id===unidadeIdSelecionada?" sel":""}" data-afb-unit="${u.id}">
+      <span class="afb-unit-nome">${u.nome}</span>${pillHtml}
+    </button>`;
+  }).join("");
+  listWrap.querySelectorAll("[data-afb-unit]").forEach(el=>{
+    el.addEventListener("click", ()=>{
+      const sel = document.getElementById("afUnidade");
+      if(sel.disabled) return; // controlador não troca (mas esta lista só aparece pra admin mesmo)
+      sel.value = el.dataset.afbUnit;
+      renderAfericao();
+    });
+  });
+}
+// modal de edição do cronograma: regra padrão (global) + exceção opcional por unidade
+function openCronogramaModal(){
+  document.getElementById("cronModalBackdrop")?.remove();
+  const cfg = cronogramaCfg();
+  const estadosOk = unidades.filter(unidadeAtiva);
+  const html = `
+    <div class="modal-backdrop" id="cronModalBackdrop">
+      <div class="modal" style="max-width:560px">
+        <div class="modal-head"><h2>Editar cronograma de aferição</h2><button class="close-x" id="cronModalClose">&times;</button></div>
+        <div class="modal-body">
+          <p class="hint" style="margin:0 0 10px">Vale pra todas as unidades — mude só se quiser alterar a regra geral. Unidades com necessidade própria podem ter uma exceção, abaixo.</p>
+          <div class="section-label" style="margin-top:0">Regra padrão</div>
+          <div class="grid2">
+            <div class="field"><label>1ª quinzena — do dia</label><input type="number" min="1" max="31" id="cronQ1Ini" value="${cfg.padrao.q1.ini}"></div>
+            <div class="field"><label>ao dia</label><input type="number" min="1" max="31" id="cronQ1Fim" value="${cfg.padrao.q1.fim}"></div>
+          </div>
+          <div class="grid2">
+            <div class="field"><label>2ª quinzena — do dia</label><input type="number" min="1" max="31" id="cronQ2Ini" value="${cfg.padrao.q2.ini}"></div>
+            <div class="field"><label>ao dia (0 = fim do mês)</label><input type="number" min="0" max="31" id="cronQ2Fim" value="${cfg.padrao.q2.fim}"></div>
+          </div>
+          <div class="section-label">Exceções por unidade</div>
+          <p class="hint" style="margin:0 0 8px">Por padrão todas seguem a regra acima. Ligue a chave só pra quem precisa de datas próprias.</p>
+          <div id="cronExcList"></div>
+        </div>
+        <div class="modal-foot"><button class="btn btn-ghost" id="cronModalFechar">Cancelar</button><button class="btn btn-primary" id="cronSalvar">Salvar cronograma</button></div>
+      </div>
+    </div>`;
+  document.body.insertAdjacentHTML("beforeend", html);
+  const bd = document.getElementById("cronModalBackdrop");
+  document.getElementById("cronModalClose").onclick = ()=>bd.remove();
+  document.getElementById("cronModalFechar").onclick = ()=>bd.remove();
+  bd.addEventListener("click",(e)=>{ if(e.target===bd) bd.remove(); });
+
+  // estado local de edição das exceções, inicializado a partir do salvo
+  const excEdit = {};
+  estadosOk.forEach(u=>{
+    const exc = cfg.excecoes[u.id];
+    excEdit[u.id] = exc && exc.ativo ? { ativo:true, regra: { q1:Object.assign({},exc.regra.q1), q2:Object.assign({},exc.regra.q2) } } : { ativo:false, regra: { q1:Object.assign({},cfg.padrao.q1), q2:Object.assign({},cfg.padrao.q2) } };
+  });
+  function renderExc(){
+    const wrap = document.getElementById("cronExcList");
+    wrap.innerHTML = estadosOk.map(u=>{
+      const e = excEdit[u.id];
+      const resumo = e.ativo ? `Datas próprias: ${e.regra.q1.ini}–${e.regra.q1.fim} e ${e.regra.q2.ini}–${e.regra.q2.fim||"fim do mês"}` : `Usa a regra padrão`;
+      return `<div class="fer-row" data-exc-row="${u.id}" style="align-items:flex-start;flex-direction:column;gap:6px">
+        <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
+          <label class="checkbox-row" style="margin:0"><input type="checkbox" data-exc-toggle="${u.id}" ${e.ativo?"checked":""}> <b>${u.nome}</b></label>
+          <span class="muted" style="font-size:12px">${resumo}</span>
+        </div>
+        ${e.ativo ? `<div class="grid2" style="width:100%;margin:0">
+          <div class="field" style="margin:0"><label>1ª quinzena</label><div style="display:flex;gap:6px"><input type="number" min="1" max="31" data-exc-field="${u.id}|q1|ini" value="${e.regra.q1.ini}"><input type="number" min="1" max="31" data-exc-field="${u.id}|q1|fim" value="${e.regra.q1.fim}"></div></div>
+          <div class="field" style="margin:0"><label>2ª quinzena (fim 0 = mês)</label><div style="display:flex;gap:6px"><input type="number" min="1" max="31" data-exc-field="${u.id}|q2|ini" value="${e.regra.q2.ini}"><input type="number" min="0" max="31" data-exc-field="${u.id}|q2|fim" value="${e.regra.q2.fim}"></div></div>
+        </div>` : ""}
+      </div>`;
+    }).join("");
+    wrap.querySelectorAll("[data-exc-toggle]").forEach(el=>{
+      el.addEventListener("change", ()=>{ excEdit[el.dataset.excToggle].ativo = el.checked; renderExc(); });
+    });
+    wrap.querySelectorAll("[data-exc-field]").forEach(el=>{
+      el.addEventListener("change", ()=>{
+        const [uid,q,campo] = el.dataset.excField.split("|");
+        excEdit[uid].regra[q][campo] = Number(el.value)||0;
+        renderExc();
+      });
+    });
+  }
+  renderExc();
+
+  document.getElementById("cronSalvar").addEventListener("click", async ()=>{
+    const novoPadrao = {
+      q1: { ini: Number(document.getElementById("cronQ1Ini").value)||1, fim: Number(document.getElementById("cronQ1Fim").value)||10 },
+      q2: { ini: Number(document.getElementById("cronQ2Ini").value)||20, fim: Number(document.getElementById("cronQ2Fim").value)||0 },
+    };
+    const novasExcecoes = {};
+    Object.keys(excEdit).forEach(uid=>{ if(excEdit[uid].ativo) novasExcecoes[uid] = excEdit[uid]; });
+    await salvarCronograma({ padrao: novoPadrao, excecoes: novasExcecoes });
+    showToast("Cronograma de aferição salvo.");
+    bd.remove();
+    renderAfericao();
+  });
+}
 function renderAfericao(){
   renderAgendamentos();
   const selU = document.getElementById("afUnidade");
@@ -3297,6 +3548,9 @@ function renderAfericao(){
       </div>`;
     }).join("");
   }
+
+  // ---- conclusão da frota na aferição de bomba (quinzena atual/histórico, % + lista por unidade) ----
+  renderAfbFrota(unidadeId);
 
   // ---- aferição de bomba (precisão do bico, mesmo ciclo quinzenal) ----
   const bombaWrap = document.getElementById("afBombaList");
@@ -3400,10 +3654,11 @@ function renderAfericao(){
       });
     }
     const hojeIso = dstr(new Date());
-    // janelas quinzenais que caem dentro do mês exibido, com seus dias de prazo (10 e fim do mês)
+    // janelas quinzenais que caem dentro do mês exibido, com seus dias de prazo (conforme o cronograma)
+    const regraMes = regraCronograma(u&&u.id);
     const janelasMes = [
-      { inicio: isoYMD(y,m,1), fim: empurrarSeFeriado(isoYMD(y,m,10), u&&u.estado, u&&u.nome) },
-      { inicio: isoYMD(y,m,20), fim: empurrarSeFeriado(isoYMD(y,m,daysInMonth), u&&u.estado, u&&u.nome) },
+      { inicio: isoYMD(y,m,regraMes.q1.ini), fim: empurrarSeFeriado(isoYMD(y,m,regraMes.q1.fim), u&&u.estado, u&&u.nome) },
+      { inicio: isoYMD(y,m,regraMes.q2.ini), fim: empurrarSeFeriado(isoYMD(y,m,regraMes.q2.fim||daysInMonth), u&&u.estado, u&&u.nome) },
     ];
     const bombasAtivasU = u ? bombasDaUnidade(u).filter(bombaAtiva) : [];
     const diasPrazo = new Map(); // dia -> "due" (prazo em curso, ainda falta aferir) | "bad" (venceu sem aferir)
@@ -7026,7 +7281,7 @@ async function confirmarEnvioAfericao(u, r){
   }
 
   // próxima quinzena de aferição desta unidade, pra avisar a pessoa e deixar registrado no comprovante
-  const proxima = proximaJanelaApos(data, u.estado, u.nome);
+  const proxima = proximaJanelaApos(data, u.estado, u.nome, u.id);
 
   const protocolo = "AF-"+protocoloTimestampLocal();
   const comprovante = {
