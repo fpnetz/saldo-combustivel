@@ -4328,7 +4328,12 @@ async function gerarComprovantePdf(c, u, listaLancamentos){
     content.push(pdfStyledTable(
       ["Bomba","Tanque(s) vinculado(s)","Qtd. aferições","Qtd. por aferição (L)","Diferença total (L)","Status"],
       c.bombas.map(b=>{
-        const status = classificarBomba(b.diferencaAbsMedia);
+        // fallback pra comprovantes antigos salvos antes do campo diferencaAbsMedia existir —
+        // sem isso, classificarBomba(undefined) vira NaN e cai sempre em "Divergente", mesmo
+        // quando a bomba está dentro da margem (mesmo fallback usado no recibo em tela e na
+        // régua abaixo, que já mostravam o status certo)
+        const abs = b.diferencaAbsMedia!=null ? b.diferencaAbsMedia : Math.abs(b.diferencaMedia);
+        const status = classificarBomba(abs);
         return [b.numero, b.tanquesTxt, b.qtd, fmtNum.format(b.litragemPadrao),
           (b.diferencaTotal>=0?"+":"")+fmtLFino(b.diferencaTotal)+(b.urgente?" ⚠":""),
           { __status:status, texto:STATUS_LABEL_BOMBA[status]||status }];
