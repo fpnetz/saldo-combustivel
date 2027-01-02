@@ -1179,15 +1179,6 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
         </div>
       </div>
 
-      <div class="boletim" style="margin-bottom:20px">
-        <div class="boletim-head">
-          <h2>Aferições agendadas</h2><span class="muted" id="agCount"></span>
-        </div>
-        <p class="hint" style="margin:-4px 0 10px">Lembretes de aferição futura; somem da lista assim que o saldo físico daquele tanque é registrado.</p>
-        <button class="btn btn-ghost" id="openMsgAfericao" style="margin:0 0 14px">Gerar mensagem para o grupo (quem enviou / quem falta)</button>
-        <div id="agList"></div>
-      </div>
-
       <div class="boletim">
         <div class="boletim-head"><h2>Vencimento da aferição</h2></div>
         <p class="hint" style="margin:-4px 0 10px" id="afVencHint">Ciclo quinzenal conforme o cronograma configurado, com aviso a partir de 5 dias antes do fim do prazo.</p>
@@ -7418,7 +7409,7 @@ document.getElementById("docSalvar").addEventListener("click", async ()=>{
     btn.disabled = false;
   }
 });
-document.getElementById("openMsgAfericao").addEventListener("click", openMsgAfericao);
+document.getElementById("openMsgAfericao")?.addEventListener("click", openMsgAfericao);
 document.getElementById("openNovaAfericao").addEventListener("click", ()=>{
   const selU = document.getElementById("afUnidade");
   const u = unidades.find(x=>x.id===selU.value) || (session.role==="controlador" ? unidades.find(x=>x.id===session.unidadeId) : unidades[0]);
