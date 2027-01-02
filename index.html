@@ -2696,18 +2696,37 @@ function openFeriadosModal(u){
 // ---- Cronograma de aferição: regra padrão (dia X ao dia Y de cada quinzena), configurável,
 // com exceção opcional por unidade. Por padrão reproduz o ciclo clássico (1-10 / 20-fim do mês).
 const CRONOGRAMA_PADRAO = { q1:{ini:1,fim:10}, q2:{ini:20,fim:0} }; // fim:0 = fim do mês
-function cronogramaCfg(){
+// Histórico versionado do cronograma: cada edição vira uma nova entrada "em vigor a partir de
+// <desde>", em vez de sobrescrever a regra existente. Assim, mudar o cronograma hoje só afeta as
+// quinzenas de hoje em diante — as aferições já lançadas no passado continuam sendo lidas com a
+// regra que valia na época delas (nunca recalculadas pra regra nova).
+function cronogramaHistorico(){
   const cfg = configGeral.cronogramaAfericao;
-  if(!cfg) return { padrao: CRONOGRAMA_PADRAO, excecoes: {} };
-  return { padrao: Object.assign({}, CRONOGRAMA_PADRAO, cfg.padrao), excecoes: cfg.excecoes || {} };
+  if(!cfg) return [{ desde:"0000-00-00", padrao: CRONOGRAMA_PADRAO, excecoes: {} }];
+  if(Array.isArray(cfg.historico) && cfg.historico.length) return cfg.historico;
+  // formato antigo (uma regra só, sem histórico versionado) — tratada como "sempre válida"
+  return [{ desde:"0000-00-00", padrao: Object.assign({}, CRONOGRAMA_PADRAO, cfg.padrao), excecoes: cfg.excecoes || {} }];
 }
-function regraCronograma(unidadeId){
-  const cfg = cronogramaCfg();
+function cronogramaCfg(dataIso){
+  const hist = cronogramaHistorico(); // ordenado ascendente por "desde"
+  const dia = dataIso || dstr(new Date());
+  let entry = hist[0];
+  for(const h of hist){ if(h.desde<=dia) entry = h; else break; }
+  return { padrao: Object.assign({}, CRONOGRAMA_PADRAO, entry.padrao), excecoes: entry.excecoes || {} };
+}
+function regraCronograma(unidadeId, dataIso){
+  const cfg = cronogramaCfg(dataIso);
   const exc = unidadeId && cfg.excecoes[unidadeId];
   return (exc && exc.ativo && exc.regra) ? exc.regra : cfg.padrao;
 }
 async function salvarCronograma(novoCfg){
-  configGeral = Object.assign({}, configGeral, { cronogramaAfericao: novoCfg });
+  const hist = cronogramaHistorico().slice();
+  const hoje = dstr(new Date());
+  const novaEntrada = { desde: hoje, padrao: novoCfg.padrao, excecoes: novoCfg.excecoes };
+  const idxHoje = hist.findIndex(h=>h.desde===hoje);
+  if(idxHoje>=0) hist[idxHoje] = novaEntrada; else hist.push(novaEntrada);
+  hist.sort((a,b)=> a.desde<b.desde ? -1 : a.desde>b.desde ? 1 : 0);
+  configGeral = Object.assign({}, configGeral, { cronogramaAfericao: { historico: hist } });
   if(!dbAvailable || !dbNs){ showToast("Sem conexão com o banco — alterado só nesta sessão."); return; }
   try{ await dbNs.doc("config/geral").set(configGeral); }
   catch(e){ showToast("Não foi possível salvar no servidor."); }
@@ -2715,7 +2734,7 @@ async function salvarCronograma(novoCfg){
 function janelaAtual(hojeIso, uf, cidade, unidadeId){
   const [y,m,d] = hojeIso.split("-").map(Number);
   const ultimoDia = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const regra = regraCronograma(unidadeId);
+  const regra = regraCronograma(unidadeId, hojeIso);
   const q1fim = regra.q1.fim, q2ini = regra.q2.ini, q2fimDia = regra.q2.fim || ultimoDia;
   if(d<=q1fim){
     const fim = empurrarSeFeriado(isoYMD(y,m,q1fim), uf, cidade);
@@ -2736,7 +2755,7 @@ function janelaAtual(hojeIso, uf, cidade, unidadeId){
 // mês; se foi na 2ª quinzena, a próxima é a 1ª quinzena do mês seguinte
 function proximaJanelaApos(dataIso, uf, cidade, unidadeId){
   const atual = janelaAtual(dataIso, uf, cidade, unidadeId);
-  const regra = regraCronograma(unidadeId);
+  const regra = regraCronograma(unidadeId, dataIso);
   if(atual.numero===1){
     const q2fimDia = regra.q2.fim || new Date(Date.UTC(atual.ano, atual.mes, 0)).getUTCDate();
     const fim = empurrarSeFeriado(isoYMD(atual.ano,atual.mes,q2fimDia), uf, cidade);
@@ -2753,7 +2772,8 @@ function proximaJanelaApos(dataIso, uf, cidade, unidadeId){
 function janelaOffset(hojeIso, uf, cidade, unidadeId, n){
   let j = janelaAtual(hojeIso, uf, cidade, unidadeId);
   for(let i=0;i<n;i++){
-    const regra = regraCronograma(unidadeId);
+    // resolve a regra vigente na própria janela que está sendo construída (histórica), não a de hoje
+    const regra = regraCronograma(unidadeId, j.inicio);
     if(j.numero===2){
       const fim = empurrarSeFeriado(isoYMD(j.ano,j.mes,regra.q1.fim), uf, cidade);
       j = { ano:j.ano, mes:j.mes, numero:1, inicio: isoYMD(j.ano,j.mes,regra.q1.ini), fim, ativa:false,
@@ -3717,8 +3737,9 @@ function renderAfericao(){
       });
     }
     const hojeIso = dstr(new Date());
-    // janelas quinzenais que caem dentro do mês exibido, com seus dias de prazo (conforme o cronograma)
-    const regraMes = regraCronograma(u&&u.id);
+    // janelas quinzenais que caem dentro do mês exibido, com seus dias de prazo (conforme o
+    // cronograma vigente NAQUELE mês — não o de hoje, pra não recalcular meses passados)
+    const regraMes = regraCronograma(u&&u.id, isoYMD(y,m,1));
     const janelasMes = [
       { inicio: isoYMD(y,m,regraMes.q1.ini), fim: empurrarSeFeriado(isoYMD(y,m,regraMes.q1.fim), u&&u.estado, u&&u.nome) },
       { inicio: isoYMD(y,m,regraMes.q2.ini), fim: empurrarSeFeriado(isoYMD(y,m,regraMes.q2.fim||daysInMonth), u&&u.estado, u&&u.nome) },
