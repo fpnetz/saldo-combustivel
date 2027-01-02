@@ -632,26 +632,10 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .afb-bar-fill{height:100%;border-radius:999px;transition:width .2s}
 .afb-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
 @media (max-width:640px){.afb-kpis{grid-template-columns:1fr}}
-.afb-kpis .kpi[data-afb-status=""].active{border-color:var(--teal);background:color-mix(in srgb, var(--teal) 10%, var(--paper))}
-.afb-kpis .kpi[data-afb-status="ok"].active{border-color:var(--ok);background:var(--ok-bg)}
-.afb-kpis .kpi[data-afb-status="pend"].active{border-color:var(--afb-pend);background:var(--afb-pend-bg)}
+.afb-kpis .kpi{cursor:default}
+.afb-kpis .kpi:hover{transform:none}
 .dot.afbpend{background:var(--afb-pend)}
-.afb-grid{display:grid;grid-template-columns:260px 1fr;margin-top:4px}
-@media (max-width:860px){.afb-grid{grid-template-columns:1fr}}
-.afb-grid.single-col{grid-template-columns:1fr}
-.afb-grid.single-col .afb-unit-list{display:none}
-.afb-unit-list{display:flex;flex-direction:column;max-height:460px;overflow-y:auto;border-right:1px solid var(--line);padding:8px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-@media (max-width:860px){.afb-unit-list{border-right:0;border-bottom:1px solid var(--line);max-height:280px}}
-.afb-unit-list::-webkit-scrollbar{width:8px}
-.afb-unit-list::-webkit-scrollbar-track{background:transparent}
-.afb-unit-list::-webkit-scrollbar-thumb{background:var(--line);border-radius:999px}
-.afb-unit-list::-webkit-scrollbar-thumb:hover{background:var(--muted)}
-.afb-unit-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;background:transparent;border:0;border-radius:8px;cursor:pointer;font:inherit;color:inherit;text-align:left;width:100%}
-.afb-unit-row:hover{background:var(--bg)}
-.afb-unit-row.sel{background:var(--teal);color:#fff}
-.afb-unit-row.sel .afericao-pill,.afb-unit-row.sel .afericao-pill.pendlar{background:rgba(255,255,255,.25);color:#fff}
-.afb-unit-row .afb-unit-nome{font-weight:600;font-size:13.5px}
-.afb-detail{padding:18px 22px;min-width:0}
+.afb-detail{padding:20px 22px;min-width:0}
 .afb-detail-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .afb-detail-title{display:flex;align-items:center;gap:10px;font-family:"Source Serif 4",Georgia,serif;font-size:18px;font-weight:700}
 .af-mark-pill{font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;background:color-mix(in srgb, var(--teal) 14%, var(--paper));color:var(--teal-ink)}
@@ -1208,32 +1192,29 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
           </div>
           <div class="afb-bar"><div class="afb-bar-fill" id="afbBarFill"></div></div>
           <div class="afb-kpis" id="afbKpis">
-            <div class="kpi" data-afb-status="" role="button" tabindex="0" aria-pressed="false" title="Mostrar todas as unidades">
+            <div class="kpi" title="Total de unidades ativas">
               <div class="n num" id="afbKpiTotal">0</div><div class="l">Total de unidades</div>
             </div>
-            <div class="kpi" data-afb-status="ok" role="button" tabindex="0" aria-pressed="false" title="Filtrar por Concluídas">
+            <div class="kpi" title="Unidades que já concluíram a aferição de bomba nesta janela">
               <div class="n num" id="afbKpiOk">0</div><div class="l"><span class="dot ok"></span>Concluídas</div>
             </div>
-            <div class="kpi" data-afb-status="pend" role="button" tabindex="0" aria-pressed="false" title="Filtrar por Pendentes">
+            <div class="kpi" title="Unidades que ainda não concluíram a aferição de bomba nesta janela">
               <div class="n num" id="afbKpiPend">0</div><div class="l"><span class="dot afbpend"></span>Pendentes</div>
             </div>
           </div>
         </div>
-        <div class="afb-grid" id="afbGrid">
-          <div class="afb-unit-list" id="afbUnitList"></div>
-          <div class="afb-detail">
-            <div class="afb-detail-head">
-              <div class="afb-detail-title">
-                <span id="afbSelNome"></span>
-                <span class="af-mark-pill" id="afbSelMarca" hidden></span>
-              </div>
-              <span class="muted" id="afBombaCount"></span>
+        <div class="afb-detail">
+          <div class="afb-detail-head">
+            <div class="afb-detail-title">
+              <span id="afbSelNome"></span>
+              <span class="af-mark-pill" id="afbSelMarca" hidden></span>
             </div>
-            <div class="afb-stat-row" id="afbStatRow"></div>
-            <div id="afbBombaList"></div>
-            <div class="afb-hist-label">Histórico</div>
-            <div id="afbHistList"></div>
+            <span class="muted" id="afBombaCount"></span>
           </div>
+          <div class="afb-stat-row" id="afbStatRow"></div>
+          <div id="afbBombaList"></div>
+          <div class="afb-hist-label">Histórico</div>
+          <div id="afbHistList"></div>
         </div>
       </div>
 
@@ -3329,7 +3310,6 @@ function diffTrendSvg(tanque, listaLancamentos){
 }
 let afCalDiaSelecionado = null; // "YYYY-MM-DD" do dia expandido no calendário de aferições, ou null
 let afbPeriodoOffset = 0; // 0 = quinzena atual, 1 = anterior, 2 = retrasada... navegação do card de conclusão da frota (aferição de bomba)
-let afbFiltroStatus = ""; // "" = todas, "ok" = só concluídas, "pend" = só pendentes — filtro da lista de unidades via os cards de indicador
 // mostra, abaixo do calendário, o que já foi registrado no dia clicado (tanque e/ou bomba) —
 // e, se nada foi registrado ainda, deixa abrir o registro direto desse dia
 function renderAfCalDiaExpand(u, afer){
@@ -3444,7 +3424,6 @@ function renderAfbFrota(unidadeIdSelecionada){
   const listaUnidades = unidades.filter(unidadeAtiva);
   document.getElementById("afbNavRow").hidden = !isAdmin;
   document.getElementById("afbPctWrap").hidden = !isAdmin;
-  document.getElementById("afbGrid").classList.toggle("single-col", !isAdmin);
 
   let okSelecionada = null, janelaSelecionada;
   if(isAdmin && listaUnidades.length){
@@ -3468,47 +3447,14 @@ function renderAfbFrota(unidadeIdSelecionada){
     nextBtn.onclick = ()=>{ if(afbPeriodoOffset>0){ afbPeriodoOffset--; renderAfbFrota(unidadeIdSelecionada); } };
     nextBtn.disabled = afbPeriodoOffset<=0;
 
-    // indicadores/filtro: total, concluídas e pendentes — clicar num card filtra a lista abaixo
-    // (clicar de novo no mesmo card, ou no "Total", limpa o filtro)
+    // indicadores: total, concluídas e pendentes da frota nesta janela — só contagem geral,
+    // a troca de unidade pra ver o detalhe continua pelo seletor "Unidade" no topo da aba
     document.getElementById("afbKpiTotal").textContent = r.total;
     document.getElementById("afbKpiOk").textContent = r.completas;
     document.getElementById("afbKpiPend").textContent = r.total - r.completas;
-    document.querySelectorAll("#afbKpis .kpi[data-afb-status]").forEach(el=>{
-      const ativo = el.dataset.afbStatus===afbFiltroStatus;
-      el.classList.toggle("active", ativo);
-      el.setAttribute("aria-pressed", ativo ? "true" : "false");
-      const ativar = ()=>{
-        afbFiltroStatus = (afbFiltroStatus===el.dataset.afbStatus) ? "" : el.dataset.afbStatus;
-        renderAfbFrota(unidadeIdSelecionada);
-      };
-      el.onclick = ativar;
-      el.onkeydown = (e)=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); ativar(); } };
-    });
 
     r.porUnidade.forEach(({u:u2,ok,janela})=>{
       if(u2.id===unidadeIdSelecionada){ okSelecionada = ok; janelaSelecionada = janela; }
-    });
-
-    const listWrap = document.getElementById("afbUnitList");
-    const porUnidadeFiltrado = r.porUnidade.filter(({ok})=>{
-      if(afbFiltroStatus==="ok") return ok===true;
-      if(afbFiltroStatus==="pend") return ok===false;
-      return true;
-    });
-    listWrap.innerHTML = porUnidadeFiltrado.length ? porUnidadeFiltrado.map(({u:u2,ok,janela})=>{
-      const pillHtml = ok===null ? `<span class="muted" style="font-size:12px">Sem bomba ativa</span>`
-        : ok ? `<span class="afericao-pill ok">Concluída</span>` : `<span class="afericao-pill pendlar">Pendente</span>`;
-      return `<button type="button" class="afb-unit-row${u2.id===unidadeIdSelecionada?" sel":""}" data-afb-unit="${u2.id}">
-        <span class="afb-unit-nome">${u2.nome}</span>${pillHtml}
-      </button>`;
-    }).join("") : `<p class="muted" style="padding:10px 4px">Nenhuma unidade nesta categoria.</p>`;
-    listWrap.querySelectorAll("[data-afb-unit]").forEach(el=>{
-      el.addEventListener("click", ()=>{
-        const sel = document.getElementById("afUnidade");
-        if(sel.disabled) return;
-        sel.value = el.dataset.afbUnit;
-        renderAfericao();
-      });
     });
   } else {
     // controlador: sem navegação de frota, mas a janela atual da própria unidade ainda vale
