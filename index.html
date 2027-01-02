@@ -1179,12 +1179,6 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
         </div>
       </div>
 
-      <div class="boletim">
-        <div class="boletim-head"><h2>Vencimento da aferição</h2></div>
-        <p class="hint" style="margin:-4px 0 10px" id="afVencHint">Ciclo quinzenal conforme o cronograma configurado, com aviso a partir de 5 dias antes do fim do prazo.</p>
-        <div id="afVencList"></div>
-      </div>
-
       <div class="boletim afb-card" style="margin-top:20px" id="afbFrotaCard" hidden>
         <div class="afb-nav-row" id="afbNavRow">
           <div class="afb-nav-mid">
@@ -3647,25 +3641,6 @@ function renderAfericao(){
   const mes = mesInput.value;
   const u = unidades.find(x=>x.id===unidadeId);
   const afer = unidadeId && mes ? afericoesDoMes(unidadeId, mes) : [];
-
-  // ---- vencimento da aferição (ciclo quinzenal: dias 1-10 e 20-fim do mês) ----
-  const vencWrap = document.getElementById("afVencList");
-  if(!u || !u.tanques.length){
-    vencWrap.innerHTML = `<p class="muted">${u ? "Esta unidade ainda não tem tanque cadastrado." : "Cadastre uma unidade primeiro."}</p>`;
-  } else {
-    vencWrap.innerHTML = u.tanques.map(t=>{
-      const af = proximaAfericao(t, u);
-      return `<div class="unit-card" style="margin-bottom:8px">
-        <div class="unit-card-head">
-          <div>
-            <h3>Tanque ${t.numero} · ${t.produto}</h3>
-            <div class="muted">Última leitura física: ${af.ultima ? fmtDate(af.ultima) : "nunca registrada"} · ${af.janela.label} · prazo: ${fmtDate(af.vencimento)}</div>
-          </div>
-          <span class="afericao-pill ${af.status}">${afericaoTxt(af)}</span>
-        </div>
-      </div>`;
-    }).join("");
-  }
 
   // ---- aferição de bomba: card único (conclusão da frota + detalhe da unidade selecionada) ----
   renderAfbFrota(unidadeId);
